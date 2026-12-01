@@ -1,0 +1,15 @@
+{
+  "name": "DalloPay Trusted Invoice Agent",
+  "version": "0.1.0",
+  "description": "Issues exact-amount test CCD invoices to verified merchant badge owners and reconciles finalized transfers with the invoice memo.",
+  "provider": {
+    "organization": "DalloPay",
+    "url": "https://dallopay.com"
+  },
+  "skills": [
+    {"id":"verify-merchant","name":"Verify merchant","description":"Resolve the active CIS-8004 merchant badge and its anchored card on testnet.","tags":["identity","cis-8004"]},
+    {"id":"reconcile-invoice","name":"Reconcile invoice","description":"Verify native CCD amount, recipient and CBOR memo against a finalized Concordium transaction.","tags":["payments","receipts"]}
+  ],
+  "defaultInputModes": ["application/json"],
+  "defaultOutputModes": ["application/json"]
+}

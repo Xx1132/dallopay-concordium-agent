@@ -1,0 +1,30 @@
+{
+  "name": "dallopay-concordium-agent",
+  "version": "0.1.0",
+  "description": "DalloPay Trusted Payment Agent for Concordium Trusted Agents Hackathon",
+  "scripts": {
+    "agent": "node src/cli.js",
+    "mcp": "node src/mcp.js",
+    "test": "node --test",
+    "demo": "node src/demo.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Xx1132/dallopay-concordium-agent.git"
+  },
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/Xx1132/dallopay-concordium-agent/issues"
+  },
+  "homepage": "https://github.com/Xx1132/dallopay-concordium-agent#readme",
+  "dependencies": {
+    "@concordium/web-sdk": "12.1.0",
+    "@grpc/grpc-js": "1.14.7",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "zod": "4.6.7"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=22.13"
+  }
+}
