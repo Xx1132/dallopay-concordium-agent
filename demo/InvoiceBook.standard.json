@@ -1,0 +1,24 @@
+{
+  "language": "Solidity",
+  "sources": {
+    "contracts/InvoiceBook.sol": {
+      "content": "// SPDX-License-Identifier: MIT\npragma solidity 0.8.30;\n\ninterface ITUSD8 {\n    function transferFrom(address payer, address merchant, uint256 amount) external returns (bool);\n}\n\ncontract InvoiceBook {\n    address public constant token = 0x456569838f1d43009A91ebA4263147Afd7233483;\n    struct Invoice {\n        address merchant;\n        uint128 amount;\n        uint64 expiresAt;\n        address payer;\n        uint64 paidBlock;\n    }\n    mapping(bytes32 => Invoice) public invoices;\n    event Opened(bytes32 indexed id, address indexed merchant, bytes32 indexed referenceHash, uint128 amount, uint64 expiresAt);\n    event Settled(bytes32 indexed id, address indexed merchant, address indexed payer, uint128 amount);\n    error InvalidInvoice();\n    error AlreadyIssued();\n    error AlreadyPaid();\n    error Expired();\n    error SelfPayment();\n    error TransferFailed();\n\n    function issue(bytes32 referenceHash, uint128 amount, uint64 expiresAt) external returns (bytes32 id) {\n        if (referenceHash == bytes32(0) || amount == 0 || expiresAt <= block.timestamp) revert InvalidInvoice();\n        id = keccak256(abi.encode(msg.sender, referenceHash));\n        if (invoices[id].merchant != address(0)) revert AlreadyIssued();\n        invoices[id] = Invoice(msg.sender, amount, expiresAt, address(0), 0);\n        emit Opened(id, msg.sender, referenceHash, amount, expiresAt);\n    }\n\n    function pay(bytes32 id) external {\n        Invoice storage invoice = invoices[id];\n        if (invoice.merchant == address(0)) revert InvalidInvoice();\n        if (invoice.payer != address(0)) revert AlreadyPaid();\n        if (block.timestamp >= invoice.expiresAt) revert Expired();\n        if (msg.sender == invoice.merchant) revert SelfPayment();\n        invoice.payer = msg.sender;\n        invoice.paidBlock = uint64(block.number);\n        if (!ITUSD8(token).transferFrom(msg.sender, invoice.merchant, invoice.amount)) revert TransferFailed();\n        emit Settled(id, invoice.merchant, msg.sender, invoice.amount);\n    }\n}\n"
+    }
+  },
+  "settings": {
+    "optimizer": {
+      "enabled": true,
+      "runs": 200
+    },
+    "evmVersion": "paris",
+    "outputSelection": {
+      "*": {
+        "*": [
+          "abi",
+          "evm.bytecode.object",
+          "evm.deployedBytecode.object"
+        ]
+      }
+    }
+  }
+}

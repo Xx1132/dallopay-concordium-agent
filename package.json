@@ -1,0 +1,16 @@
+{
+  "name": "dallopay-aevum-invoices",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "npm run build && node --test test/*.test.mjs",
+    "check:aevum": "node scripts/check-network.mjs",
+    "start": "node scripts/serve.mjs"
+  },
+  "dependencies": {"ethers": "6.15.0"},
+  "devDependencies": {"solc": "0.8.30", "ganache": "7.9.2", "esbuild": "0.25.12"},
+  "engines": {"node": ">=20"}
+}
