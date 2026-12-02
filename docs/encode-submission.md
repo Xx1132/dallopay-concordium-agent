@@ -1,0 +1,95 @@
+# DalloPay Trusted Invoice Agent · Encode 제출 자료
+
+한국 마감은 2026년 12월 10일 오전 8시 59분입니다. 공식 제출물은 프로젝트 설명, 공개 저장소, 최대 3분 데모 영상, CCDExplorer 링크, 짧은 메인넷 출시 계획입니다. [공식 공고](https://www.concordium.com/article/concordium-trusted-agents-hackathon-encode-club)
+
+## 1. 테스트넷 지갑에서 직접 할 일
+
+1. 가맹점 역할의 Concordium **testnet** 신원과 계정 A를 준비합니다. 수수료용 테스트 CCD를 받습니다. 지갑 승인 화면에서 선택한 네트워크와 계정을 확인합니다. [테스트 CCD 안내](https://docs.concordium.com/en/mainnet/tutorials/plt/request-ccd.html)
+2. 공식 테스트넷 레지스트리에 계정 A로 DalloPay 가맹점 에이전트를 등록합니다. 처음 제출하는 공개 카드 주소는 아래와 같습니다. 등록 후 **DalloPay 배지의 짧은 Base58 문자열**을 저장합니다. 이 값만 공유하면 담당자가 다음 단계를 준비할 수 있습니다. [테스트넷 등록](https://testnet-agent-registry.concordium.com/dashboard)
+3. 레지스트리에서 제공하는 배지 정보를 반영한 최종 카드를 공개한 후 **Set Agent URI**를 계정 A에서 승인합니다. 최종 카드 URL에는 같은 바이트를 다시 가져올 수 있는 Git 커밋 주소를 사용합니다. 카드 최종화는 배지 문자열을 받은 뒤 대행할 수 있고, 지갑 서명은 소유자가 합니다. [배지 필드와 검증](https://docs.concordium.com/en/mainnet/technical-reference/agent-registry/concordium-badge.html)
+4. 인보이스가 발급되면 다른 테스트넷 **계정 B**에서 지정된 수취 주소로 **정확히 1.25 native test CCD**를 보냅니다. 계정 A의 별칭은 별도 계정으로 인정되지 않습니다. 지갑의 **텍스트 메모**에 인보이스의 `memoText` 전체를 붙여넣습니다. 승인한 뒤 공개 거래 해시를 복사합니다. 배지와 공개 해시만으로 진행할 수 있습니다.
+
+초기 카드 URL
+
+```text
+https://raw.githubusercontent.com/Xx1132/dallopay-concordium-agent/ab1719e7896253ba70cbc9391e0aa9ad52561035/public/agent-card.json
+```
+
+## 2. Windows에서 검증할 때
+
+PowerShell에서 Git for Windows와 Node.js 22.13 이상을 사용합니다. 첫 블록은 새 폴더에 프로젝트를 받습니다. 이미 받은 경우 기존 저장소 폴더를 열고 `npm.cmd ci`부터 실행합니다. 같은 폴더의 같은 `invoices.sqlite`를 발급부터 영수증 조회까지 유지합니다. 담당자가 다른 컴퓨터에서 인보이스를 발급했다면 **그 컴퓨터에서** 검증해야 합니다.
+
+```powershell
+git clone https://github.com/Xx1132/dallopay-concordium-agent.git
+Set-Location dallopay-concordium-agent
+node --version
+npm.cmd ci
+npm.cmd test
+node src/cli.js network
+```
+
+자신의 배지가 등록되고 최종 카드가 연결된 뒤 두 번째 블록을 실행합니다. 연결 실패 시 공식 HTTPS 배지 서비스와 테스트넷 노드의 TLS gRPC 포트 20000에 PC에서 접근할 수 있는지 확인합니다.
+
+```powershell
+$badge = (Read-Host 'DalloPay testnet badge (short form)').Trim()
+node src/cli.js badge $badge
+if ($LASTEXITCODE -ne 0) { throw 'Badge verification failed' }
+$invoiceJson = node src/cli.js issue $badge 1.25
+if ($LASTEXITCODE -ne 0) { throw 'Invoice creation failed' }
+$invoice = $invoiceJson | ConvertFrom-Json
+$invoice | Select-Object ref, recipient, microCCD, memoText, status
+$invoice.memoText | Set-Clipboard
+```
+
+이 출력에서 `OPEN`, `microCCD = 1250000`, 수취주소가 계정 A와 일치하는지 확인합니다. **여기에서 지갑으로 전송**하고 최종 확정을 기다립니다. PowerShell 창을 닫았다면 같은 저장소에서 아래 두 줄로 다시 시작합니다.
+
+```powershell
+$ref = (Read-Host 'Existing DP- invoice reference').Trim()
+$invoice = node src/cli.js show $ref | ConvertFrom-Json
+```
+
+```powershell
+$tx = (Read-Host 'Finalized testnet transaction hash').Trim()
+$verified = node src/cli.js verify $invoice.ref $tx
+if ($LASTEXITCODE -ne 0) { throw 'Payment verification failed. Keep the original invoice.' }
+$receipt = $verified | ConvertFrom-Json
+$receipt | Select-Object status, ref, hash, block, explorer
+node src/cli.js show $invoice.ref
+Start-Process $receipt.explorer
+```
+
+성공 화면에는 `PAID`, 인보이스 참조, 거래 해시, 블록 해시와 CCDExplorer URL이 함께 나옵니다. 금액이나 메모가 틀렸다면 인보이스는 열려 있습니다. 아직 최종 확정 전이면 같은 인보이스와 같은 거래 해시로 재시도합니다.
+
+## 3. English video script · 2 minutes 40 seconds
+
+Record the payment sequence below once the merchant has its own valid badge and the transfer is finalized. Use a separate window for the explorer. Keep the explorer's **Testnet** label, hash and amount readable. An existing test run can supply the short negative-control shot, visibly labeled **Local fixture**.
+
+| Time | Screen | English voice-over / captions |
+| --- | --- | --- |
+| 0:00–0:17 | DalloPay title, then CLI | “A merchant receives two orders for exactly the same amount. A customer sends a transaction hash. How does the merchant know which order to release? DalloPay links each invoice to a verified receiving account and a unique payment memo.” |
+| 0:17–0:40 | Run the network and badge commands. Show the DalloPay badge and its registered owner. | “We’re on Concordium testnet. The verifier checks the network genesis, resolves our merchant’s CIS-8004 badge, and checks the active registration and the hash of its published agent card. This is the registered account that will receive the payment.” |
+| 0:40–1:06 | Issue an invoice for 1.25. Highlight the open status, recipient and memo. | “I’m issuing an invoice for one point two five test CCD. The recipient comes from the badge. This new reference is also the text memo that distinguishes this order from any other order for the same amount.” |
+| 1:06–1:28 | Show the payment fields or prior wallet confirmation for account B. Keep recovery material off camera. | “From a second testnet account, I use the invoice recipient, the exact amount and this memo. The payer signs in their own wallet. The invoice agent only reads the finalized transaction.” |
+| 1:28–1:59 | Run verify with this reference and the real transaction hash. Leave PAID visible. | “Once the transfer is final, I ask the agent to reconcile it. It rechecks merchant ownership, the receiver, the amount and the encoded memo. They match, so this invoice now has a paid receipt tied to this transaction and this block.” |
+| 1:59–2:20 | Open the transaction in CCDExplorer. Show the same amount and hash. Retrieve the receipt again. | “Here’s the same transaction on CCDExplorer. A merchant can open the evidence independently. Asking for the invoice again returns the stored receipt, so a retry won’t turn one transfer into two payments.” |
+| 2:20–2:40 | Show the explicitly labeled offline amount-mismatch test, then the public repo. | “In this separate local test, an incorrect amount leaves the invoice open. Our next milestone is a merchant pilot: issue two same-value invoices, reconcile one payment and independently check the receipt. That tests the actual decision a merchant needs to make before releasing an order.” |
+
+## 4. Copy for the English submission
+
+**Project name**  
+DalloPay Trusted Invoice Agent
+
+**One-line description**  
+Match a finalized Concordium testnet payment to the right merchant and invoice, even when several orders have the same price.
+
+**Project description**  
+Merchants who accept wallet payments often receive a transaction hash with little order context. DalloPay resolves an active CIS-8004 merchant badge, checks its published agent card, and creates a native test CCD invoice for the registered receiving account. Each invoice carries a unique public memo. When a payer supplies a transaction hash, the agent verifies finality, amount, recipient and memo before recording a paid receipt in SQLite. Four MCP tools expose merchant verification, invoice creation, payment verification and receipt retrieval. A merchant can inspect the transaction in CCDExplorer.
+
+**Path to mainnet**  
+Start with one testnet merchant and two same-value orders. Ask that merchant to independently match the paid receipt while the other invoice remains open. Use the pilot to set acceptable finality latency and operating limits. Before handling mainnet payments, pin mainnet network and registry settings, onboard a mainnet merchant badge, and introduce authenticated merchant access and durable ledger backups. Stablecoin support would require separate token-event validation.
+
+**Submission evidence**  
+Public repository: https://github.com/Xx1132/dallopay-concordium-agent  
+Demo video: supply the final publicly accessible video after the live shots are recorded.  
+CCDExplorer: use the exact value of `$receipt.explorer` after verifying a finalized DalloPay transaction.  
+The reference badge lookup, node query and offline fixture in the rehearsal do not represent a payment to DalloPay.
