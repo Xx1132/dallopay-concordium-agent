@@ -15,6 +15,22 @@
 https://raw.githubusercontent.com/Xx1132/dallopay-concordium-agent/ab1719e7896253ba70cbc9391e0aa9ad52561035/public/agent-card.json
 ```
 
+### 공개 배지로 최종 카드 만들기
+
+아래 단계는 배지의 공개 정보만 사용합니다. 담당자에게 배지 문자열을 주면 카드 생성과 게시를 대신 진행할 수 있습니다. 저장소 루트에서 자신의 배지를 입력합니다.
+
+```powershell
+$badge = (Read-Host 'DalloPay testnet badge (short form)').Trim()
+node scripts/prepare-testnet-card.js $badge public/merchant-card.json
+```
+
+출력의 `registeredOwner`를 가맹점 계정 A와 대조합니다. 생성한 `public/merchant-card.json`을 저장소에 커밋해 게시한 뒤, 그 커밋의 40자리 SHA가 포함된 raw URL을 아래 명령에 입력합니다. 로컬 바이트와 공개 HTTPS 응답이 정확히 일치해야 `verifiedAgentURI`와 `verifiedPublishedSha256`이 출력됩니다. 이 **두 값**을 레지스트리의 Set Agent URI에 사용하여 계정 A로 서명합니다.
+
+```powershell
+$published = (Read-Host 'Commit-pinned raw GitHub card URL').Trim()
+node scripts/prepare-testnet-card.js $badge public/merchant-card.json $published
+```
+
 ## 2. Windows에서 검증할 때
 
 PowerShell에서 Git for Windows와 Node.js 22.13 이상을 사용합니다. 첫 블록은 새 폴더에 프로젝트를 받습니다. 이미 받은 경우 기존 저장소 폴더를 열고 `npm.cmd ci`부터 실행합니다. 같은 폴더의 같은 `invoices.sqlite`를 발급부터 영수증 조회까지 유지합니다. 담당자가 다른 컴퓨터에서 인보이스를 발급했다면 **그 컴퓨터에서** 검증해야 합니다.
