@@ -4,7 +4,7 @@ A merchant's assistant needs to answer two questions before it marks an order pa
 
 ## Run
 
-Use Node.js 22.13 or newer and npm. The live mode needs outbound HTTPS to the Concordium badge service and TLS gRPC to grpc.testnet.concordium.com on port 20000.
+Use Node.js 22.13 or newer and npm (the ledger uses the built-in `node:sqlite`, which is enabled by default from 22.13; on Node 22.11 and earlier the tests stop with `ERR_UNKNOWN_BUILTIN_MODULE: node:sqlite`). The live mode needs outbound HTTPS to the Concordium badge service and TLS gRPC to grpc.testnet.concordium.com on port 20000.
 
 ```sh
 npm ci
@@ -44,7 +44,48 @@ Run an MCP host with command `node` and argument `/absolute/path/to/src/mcp.js`.
 
 On December 1, 2026 the live testnet node returned the configured genesis. The hosted badge service returned a valid active merchant record for the external Trace12 reference badge. The recorded live invoice query is for lookup and verification only. The illustrated successful settlement uses a local fixture. A DalloPay-owned registered badge, a signed DalloPay payment with its own CCDExplorer transaction link, and an Encode submission are pending. The included card is a starting point for registration.
 
-For the pilot, onboard one DalloPay merchant on testnet, match a payment from a second account, and have the merchant retrieve the same receipt independently. For mainnet, introduce a separately pinned mainnet configuration and badge, validate operating limits with the merchant, add authenticated multi-merchant hosting with durable backups, and review key custody and data retention before enabling live payments. Stablecoin support would add asset-specific PLT event validation.
+What is still open, as a checklist:
+
+- [ ] DalloPay-owned testnet account A, registered in the official testnet Agent Registry, with its own badge
+- [ ] Final agent card published at a commit-pinned URL and re-anchored with Set Agent URI from account A
+- [ ] A finalized 1.25 CCD transfer with the invoice memo from a second testnet account B
+- [ ] The resulting CCDExplorer transaction link
+- [ ] A demo video of up to 3 minutes
+
+## Concordium components used
+
+| Component | Where | What it does in this project |
+| --- | --- | --- |
+| Agent Registry and the Verified by Concordium badge (CIS-8004, contract `12802,0` on testnet) | `src/network.js` — `readBadge`, `verifiedOwner` | Resolves a merchant badge through the official resolver, then requires: network `testnet`, the pinned chain `ccd:<genesis>`, the CIS-8004 contract at `12802,0`, a matching token address, `on_chain.status === "Active"`, the published card fetched, its SHA-256 equal to the on-chain metadata hash, and the on-chain owner equal to the account that receives the payment. Every check must pass; otherwise no invoice is issued. |
+| Registry ownership as the payee | `src/cli.js`, `src/mcp.js` (`issue_invoice`) | The invoice recipient is the badge's registered owner account. The caller cannot pass in a different address. |
+| Finalized native CCD transfer with a public memo | `src/network.js` — `nodeClient`, `checkNetwork`, `normalizeTransfer` | Pins the node genesis, then requires a Finalized `TransferWithMemo` whose hash, sender, recipient, `microCcdAmount` and CBOR-encoded memo all match the open invoice before it writes a paid receipt. |
+| MCP server over stdio | `src/mcp.js` | Four tools — `verify_merchant`, `issue_invoice`, `get_invoice`, `verify_payment` — so an assistant can run the whole flow without a browser. |
+
+Deliberately not used, so the submission does not overstate the integration: x402, Protocol-Level
+Tokens, sponsored transactions, Concordium ID / Verify and Access, and the hosted Agent Registry MCP
+server. The badge lookup uses the registry's public REST resolver directly; this project's own MCP
+server is what an assistant calls.
+
+## Path to mainnet
+
+1. **Pilot on testnet with one merchant.** Register one real merchant account, have it issue two
+   same-value invoices, pay one, and let the merchant match the receipt independently while the
+   second invoice stays open. That is the decision the agent exists to support.
+2. **Pin a mainnet configuration.** A separate network profile with the mainnet genesis hash, the
+   mainnet CIS-8004 registry address and the mainnet badge resolver. The current code pins the
+   testnet genesis and `12802,0`; mainnet values must be verified from the official registry config
+   before any payment is trusted.
+3. **Onboard a mainnet merchant.** A mainnet Concordium identity for the merchant (via the ID App) and
+   a mainnet badge owned by the merchant's account. The badge is what proves a verified human stands
+   behind the receiving account.
+4. **Operate it.** Authenticated multi-merchant hosting (today there is one ledger file per
+   deployment), durable invoice storage with backups, per-merchant keys or sponsored fees instead of
+   the payer's own CCD for fees, and retention rules for invoice and payment records.
+5. **Tokens and compliance.** Stablecoin support needs Protocol-Level Token event validation rather
+   than native CCD amounts, and an audit trail shaped for EU AI Act record keeping (Article 12).
+   Protocol-Level Locks, once they ship, are the natural bound on what an agent may spend.
+
+For the pilot, onboard one DalloPay merchant on testnet, match a payment from a second account, and have the merchant retrieve the same receipt independently.
 
 ## References
 
