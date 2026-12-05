@@ -42,15 +42,35 @@ Run an MCP host with command `node` and argument `/absolute/path/to/src/mcp.js`.
 
 ## Recorded checks and submission status
 
-On December 1, 2026 the live testnet node returned the configured genesis. The hosted badge service returned a valid active merchant record for the external Trace12 reference badge. The recorded live invoice query is for lookup and verification only. The illustrated successful settlement uses a local fixture. A DalloPay-owned registered badge, a signed DalloPay payment with its own CCDExplorer transaction link, and an Encode submission are pending. The included card is a starting point for registration.
+On December 1, 2026 the live testnet node returned the configured genesis. The hosted badge service returned a valid active merchant record for the external Trace12 reference badge. That rehearsal looked records up only, and the successful settlement in `npm run demo` uses a local fixture.
 
-What is still open, as a checklist:
+On December 5, 2026 (UTC) DalloPay ran the whole flow on Concordium **testnet** with its own accounts. Every amount is test CCD. None of this is a mainnet payment or a production launch.
 
-- [ ] DalloPay-owned testnet account A, registered in the official testnet Agent Registry, with its own badge
-- [ ] Final agent card published at a commit-pinned URL and re-anchored with Set Agent URI from account A
-- [ ] A finalized 1.25 CCD transfer with the invoice memo from a second testnet account B
-- [ ] The resulting CCDExplorer transaction link
+| Evidence | Value |
+| --- | --- |
+| Merchant account A (registry owner and invoice recipient) | `3adrt6QKPAHWjBE3f4GJMLmnUDyjssh5HtsXDde8Vy5Wi5xxPe` |
+| Payer account B (a separate credential, not an alias of A) | `4BMJMoLjEJYSQWx45176iYrGiRYqrGwnpsd4pJvo47jo8kpq7F` |
+| Agent | #1776 in the testnet CIS-8004 registry `12802,0`, registered from account A in [`ff1e9345…8eca8c`](https://ccdexplorer.io/testnet/transaction/ff1e93450c99dee66850c8cda1ac836e7574cc7a510983d44a1926371e8eca8c) |
+| Final agent card | [`public/merchant-card.json` at commit `33d4b596`](https://raw.githubusercontent.com/Xx1132/dallopay-concordium-agent/33d4b5961f6de4f515d229b35c429224def6b2ad/public/merchant-card.json), SHA-256 `97752b272ea749fcb83ef8b53e579b57caf504a0c3bc603edcca44d525421801` |
+| Set Agent URI | [`cc6090f1…5de779`](https://ccdexplorer.io/testnet/transaction/cc6090f1a6b0e70702f0baf50138692bd1ee7cd803aae4c7f83503d5ed5de779) from account A anchors that URI and hash |
+| Local checks | `npm ci`; `npm test` passed 9 of 9; `node src/cli.js network` returned testnet with the pinned genesis `4221332d34e1694168c2a0c0b3fd0f273809612cb13d000d5c2e00e85f50f796` |
+| Badge check | `node src/cli.js badge` passed: active, published card hash equal to the on-chain metadata hash, registered owner equal to account A |
+| Invoice | `DP-47a4b169-69d6-4a92-9854-aa0fdd4d216b` for 1.25 CCD (`1250000` microCCD) to account A. Its memo text is the same reference |
+| Payment | Transfer with memo [`5e3d894f…08ab53`](https://ccdexplorer.io/testnet/transaction/5e3d894fba21abbf46d7916f8555a6faa87a2c521d0dc08f318d533d3408ab53) from account B, finalized in block `4fa2f927845661981dc4f74b05572527f25659ef13a9022e7d1b54fb369d46c5` (height 51,708,267, 13:01:38 UTC) |
+| Receipt | `verify` and a later `show` on the same ledger both return `PAID` with the same reference, recipient, microCCD, memo text, hash, block and explorer URL |
+
+CCDExplorer shows the payment as a successful testnet transfer of Ͼ1.250000 from account index 20369 (B) to 20368 (A) with the memo `DP-47a4b169-69d6-4a92-9854-aa0fdd4d216b`. The invoice ledger (SQLite) is not in this repository.
+
+An earlier registration, agent #1772, came from a wallet that was lost before its card was re-anchored. It still carries the registry UI's placeholder metadata hash and is not used. Commit `bb06446` published a card for it and is superseded by `33d4b596`.
+
+Status, as a checklist:
+
+- [x] DalloPay-owned testnet account A, registered in the official testnet Agent Registry, with its own badge (agent #1776)
+- [x] Final agent card published at a commit-pinned URL and re-anchored with Set Agent URI from account A
+- [x] A finalized 1.25 CCD transfer with the invoice memo from a second testnet account B
+- [x] The resulting CCDExplorer transaction link
 - [ ] A demo video of up to 3 minutes
+- [ ] Final submission on Encode
 
 ## Concordium components used
 

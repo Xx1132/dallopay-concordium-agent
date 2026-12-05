@@ -2,6 +2,8 @@
 
 한국 마감은 2026년 12월 10일 오전 8시 59분입니다. 공식 제출물은 프로젝트 설명, 공개 저장소, 최대 3분 데모 영상, CCDExplorer 링크, 짧은 메인넷 출시 계획입니다. [공식 공고](https://www.concordium.com/article/concordium-trusted-agents-hackathon-encode-club)
 
+2026년 12월 5일 테스트넷 증빙을 마쳤습니다. 에이전트 #1776 등록, 최종 카드와 Set Agent URI, 계정 B의 1.25 test CCD 결제, `PAID` 영수증이 있습니다. 값은 4절의 **Submission evidence**와 README의 "Recorded checks and submission status"에 있습니다. 모두 테스트넷 거래이고 메인넷 결제가 아닙니다. 남은 것은 데모 영상과 Encode 최종 제출입니다.
+
 ## 1. 테스트넷 지갑에서 직접 할 일
 
 1. 가맹점 역할의 Concordium **testnet** 신원과 계정 A를 준비합니다. 수수료용 테스트 CCD를 받습니다. 지갑 승인 화면에서 선택한 네트워크와 계정을 확인합니다. [테스트 CCD 안내](https://docs.concordium.com/en/mainnet/tutorials/plt/request-ccd.html)
@@ -107,5 +109,8 @@ Start with one testnet merchant and two same-value orders. Ask that merchant to 
 **Submission evidence**  
 Public repository: https://github.com/Xx1132/dallopay-concordium-agent  
 Demo video: supply the final publicly accessible video after the live shots are recorded.  
-CCDExplorer: use the exact value of `$receipt.explorer` after verifying a finalized DalloPay transaction.  
-The reference badge lookup, node query and offline fixture in the rehearsal do not represent a payment to DalloPay.
+CCDExplorer (testnet payment): https://ccdexplorer.io/testnet/transaction/5e3d894fba21abbf46d7916f8555a6faa87a2c521d0dc08f318d533d3408ab53  
+Merchant agent: #1776 in the testnet CIS-8004 registry `12802,0`, owned by account A `3adrt6QKPAHWjBE3f4GJMLmnUDyjssh5HtsXDde8Vy5Wi5xxPe`  
+Final agent card: https://raw.githubusercontent.com/Xx1132/dallopay-concordium-agent/33d4b5961f6de4f515d229b35c429224def6b2ad/public/merchant-card.json (SHA-256 `97752b272ea749fcb83ef8b53e579b57caf504a0c3bc603edcca44d525421801`, anchored by Set Agent URI https://ccdexplorer.io/testnet/transaction/cc6090f1a6b0e70702f0baf50138692bd1ee7cd803aae4c7f83503d5ed5de779)  
+Invoice and payment: `DP-47a4b169-69d6-4a92-9854-aa0fdd4d216b`, 1.25 test CCD (`1250000` microCCD), sent with that memo from account B `4BMJMoLjEJYSQWx45176iYrGiRYqrGwnpsd4pJvo47jo8kpq7F` and finalized in block `4fa2f927845661981dc4f74b05572527f25659ef13a9022e7d1b54fb369d46c5` on December 5, 2026. `verify` and a later `show` both return `PAID` with the same fields.  
+This is a testnet transaction in test CCD, not a mainnet payment. The December 1 reference badge lookup, node query and offline fixture are rehearsal records and do not represent a payment to DalloPay.
