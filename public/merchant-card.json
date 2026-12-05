@@ -39,11 +39,11 @@
         "description": "Verified by Concordium badge — on-chain agent identity in a CIS-8004 registry",
         "required": false,
         "params": {
-          "tokenAddress": "ccd:4221332d34e1694168c2a0c0b3fd0f27/cis-2:JyP9YLjLAWBwqeP54jdtj",
+          "tokenAddress": "ccd:4221332d34e1694168c2a0c0b3fd0f27/cis-2:JyP9YR7FtcBfA9LCHLQHU",
           "owner": {
-            "account": "ccd:4221332d34e1694168c2a0c0b3fd0f27:3zCidckaHNdbyzc86vJc3yEhtmSbV5SuvjiM8yLYX8haeTTdXY"
+            "account": "ccd:4221332d34e1694168c2a0c0b3fd0f27:3adrt6QKPAHWjBE3f4GJMLmnUDyjssh5HtsXDde8Vy5Wi5xxPe"
           },
-          "agentWallet": "ccd:4221332d34e1694168c2a0c0b3fd0f27:3zCidckaHNdbyzc86vJc3yEhtmSbV5SuvjiM8yLYX8haeTTdXY",
+          "agentWallet": "ccd:4221332d34e1694168c2a0c0b3fd0f27:3adrt6QKPAHWjBE3f4GJMLmnUDyjssh5HtsXDde8Vy5Wi5xxPe",
           "contracts": {
             "cis8004": "ccd:4221332d34e1694168c2a0c0b3fd0f27:12802.0",
             "cis8": "ccd:4221332d34e1694168c2a0c0b3fd0f27:12801.0"
@@ -51,7 +51,7 @@
           "verify": "Resolve tokenAddress via CIS-8004 agent_of; confirm owner + status=Active + card SHA-256 == metadata_hash.",
           "verification": {
             "service": "Concordium Agent Registry",
-            "verifyUrl": "https://agent-registry-mcp.concordium.com/v1/badge-check/JyP9YLjLAWBwqeP54jdtj",
+            "verifyUrl": "https://agent-registry-mcp.concordium.com/v1/badge-check/JyP9YR7FtcBfA9LCHLQHU",
             "mcp": "https://agent-registry-mcp.concordium.com/mcp",
             "docs": "https://docs.concordium.com/en/mainnet/technical-reference/agent-registry/concordium-badge.html"
           }
@@ -61,7 +61,7 @@
   },
   "registrations": [
     {
-      "agentId": 1772,
+      "agentId": 1776,
       "agentRegistry": "ccd:4221332d34e1694168c2a0c0b3fd0f27:12802.0"
     }
   ]
