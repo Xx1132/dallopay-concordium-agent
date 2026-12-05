@@ -69,8 +69,8 @@ Status, as a checklist:
 - [x] Final agent card published at a commit-pinned URL and re-anchored with Set Agent URI from account A
 - [x] A finalized 1.25 CCD transfer with the invoice memo from a second testnet account B
 - [x] The resulting CCDExplorer transaction link
-- [ ] A demo video of up to 3 minutes
-- [ ] Final submission on Encode
+- [x] A demo video of up to 3 minutes: [DalloPay_Concordium_Demo_20261205.mp4](https://drive.google.com/file/d/1m5_cws9QxuI2zYIjibV5nuZNFdMJUYyj/view) (2 min 24 s, 1080p, public Google Drive link)
+- [x] Final submission on Encode (Checkpoint 2 saved December 5, 2026 at 23:02 KST)
 
 ## Concordium components used
 
