@@ -1,0 +1,68 @@
+{
+  "name": "DalloPay Trusted Invoice Agent",
+  "version": "0.1.0",
+  "description": "Issues exact-amount test CCD invoices to verified merchant badge owners and reconciles finalized transfers with the invoice memo.",
+  "provider": {
+    "organization": "DalloPay",
+    "url": "https://dallopay.com"
+  },
+  "skills": [
+    {
+      "id": "verify-merchant",
+      "name": "Verify merchant",
+      "description": "Resolve the active CIS-8004 merchant badge and its anchored card on testnet.",
+      "tags": [
+        "identity",
+        "cis-8004"
+      ]
+    },
+    {
+      "id": "reconcile-invoice",
+      "name": "Reconcile invoice",
+      "description": "Verify native CCD amount, recipient and CBOR memo against a finalized Concordium transaction.",
+      "tags": [
+        "payments",
+        "receipts"
+      ]
+    }
+  ],
+  "defaultInputModes": [
+    "application/json"
+  ],
+  "defaultOutputModes": [
+    "application/json"
+  ],
+  "capabilities": {
+    "extensions": [
+      {
+        "uri": "https://docs.concordium.com/a2a-extensions/concordium-badge/v1",
+        "description": "Verified by Concordium badge — on-chain agent identity in a CIS-8004 registry",
+        "required": false,
+        "params": {
+          "tokenAddress": "ccd:4221332d34e1694168c2a0c0b3fd0f27/cis-2:JyP9YLjLAWBwqeP54jdtj",
+          "owner": {
+            "account": "ccd:4221332d34e1694168c2a0c0b3fd0f27:3zCidckaHNdbyzc86vJc3yEhtmSbV5SuvjiM8yLYX8haeTTdXY"
+          },
+          "agentWallet": "ccd:4221332d34e1694168c2a0c0b3fd0f27:3zCidckaHNdbyzc86vJc3yEhtmSbV5SuvjiM8yLYX8haeTTdXY",
+          "contracts": {
+            "cis8004": "ccd:4221332d34e1694168c2a0c0b3fd0f27:12802.0",
+            "cis8": "ccd:4221332d34e1694168c2a0c0b3fd0f27:12801.0"
+          },
+          "verify": "Resolve tokenAddress via CIS-8004 agent_of; confirm owner + status=Active + card SHA-256 == metadata_hash.",
+          "verification": {
+            "service": "Concordium Agent Registry",
+            "verifyUrl": "https://agent-registry-mcp.concordium.com/v1/badge-check/JyP9YLjLAWBwqeP54jdtj",
+            "mcp": "https://agent-registry-mcp.concordium.com/mcp",
+            "docs": "https://docs.concordium.com/en/mainnet/technical-reference/agent-registry/concordium-badge.html"
+          }
+        }
+      }
+    ]
+  },
+  "registrations": [
+    {
+      "agentId": 1772,
+      "agentRegistry": "ccd:4221332d34e1694168c2a0c0b3fd0f27:12802.0"
+    }
+  ]
+}
