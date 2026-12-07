@@ -14,6 +14,7 @@ Deployed Worker:
 - Audit-log anchor (RegisterData): https://ccdexplorer.io/testnet/transaction/bbbb787217f186649cbd6de6b207c504ab1d1a6e72a9da471d0c4e583e05a251
 - Verify & Access request anchor: https://ccdexplorer.io/testnet/transaction/cdee138ad50867f58a91e0239d532e5512f56fba0b7ac045aab12cc73949f882
 - Verify & Access audit-record anchor: https://ccdexplorer.io/testnet/transaction/bf1c13ab6ea59ff367dcad0781eaef6fd5ef29b24c1094bacdfee28b595a4ec3
+- Verify & Access from the demo page's demo identity (proof built in the Worker): https://ccdexplorer.io/testnet/transaction/712e94e55e256258663ca409f4193f315cc0f802e7d08e1674854611d5166ff8
 
 Same code, run locally against testnet:
 - x402 payment 1: https://ccdexplorer.io/testnet/transaction/f25c57379f4f18434f4e0f7e538bebe195090ae4db4ccc49538cd82b67990a21
@@ -27,7 +28,7 @@ Agent #1776 registration and card anchor (December 5): https://ccdexplorer.io/te
 
 ## 3. Tests and implementation
 
-`npm test`: 21 tests, 21 pass (offline; real ed25519 signatures and the official `@x402/concordium`
+`npm test`: 26 tests, 26 pass (offline; real ed25519 signatures and the official `@x402/concordium`
 facilitator rules; only the network is replaced). The deployed URLs above answer HTTP 200
 (`/`, `/health`, `/api/status`, `/.well-known/agent-card.json`, `/facilitator/supported`, `POST /mcp`).
 
@@ -39,7 +40,7 @@ facilitator rules; only the network is replaced). The deployed URLs above answer
 - CIS-8 External Key Registry `<12801,0>` (`registerExternalKey`, `owner_of_key`)
 - Concordium ID / Verify & Access (VerificationRequestV1, VerifiablePresentationV1, audit record anchor)
 - RegisterData (audit-log anchoring)
-- Protocol-Level Tokens (live token info; sponsored `tokenUpdate` path, no PLT payment executed)
+- Protocol-Level Tokens (live token info and balances; sponsored `tokenUpdate` path tested offline; no PLT payment on chain yet: testnet PLTs are issued by the Concordium team on request)
 - Concordium Web SDK, gRPC / gRPC-web node API, wallet-proxy
 
 ## 5. Submission Details (Description)

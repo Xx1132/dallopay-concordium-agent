@@ -106,6 +106,8 @@ The same flows through the **deployed Worker** (`dallopay-concordium-agent.nanna
 | Audit anchor after that payment (`/api/audit/anchors/{tx}` → `matches: true`) | [`bbbb7872…05a251`](https://ccdexplorer.io/testnet/transaction/bbbb787217f186649cbd6de6b207c504ab1d1a6e72a9da471d0c4e583e05a251) |
 | Verify & Access request anchored by the Worker | [`cdee138a…49f882`](https://ccdexplorer.io/testnet/transaction/cdee138ad50867f58a91e0239d532e5512f56fba0b7ac045aab12cc73949f882) |
 | Proof verified in the Worker (gRPC-web), audit-record hash anchored | [`bf1c13ab…5a4ec3`](https://ccdexplorer.io/testnet/transaction/bf1c13ab6ea59ff367dcad0781eaef6fd5ef29b24c1094bacdfee28b595a4ec3) |
+| Demo-identity proof built inside the Worker (2.4 s), verified, audit-record hash anchored; the same session then opened a 150 CCD invoice | [`712e94e5…166ff8`](https://ccdexplorer.io/testnet/transaction/712e94e55e256258663ca409f4193f315cc0f802e7d08e1674854611d5166ff8) |
+| Sponsor C topped up with 3,000 test CCD from A | [`7f163179…8dc433`](https://ccdexplorer.io/testnet/transaction/7f163179b2e388560ad33ff77a36e72bd8291ff7f15cd6f8fb08f08a1b8dc433) |
 
 Balances read from the wallet-proxy after payment 1: B went from 19,993.366297 to 19,993.356297 CCD
 (exactly the 0.01 CCD invoice, no fee); the wallet-proxy reports the fee under `sponsor.cost` for C.
@@ -121,10 +123,19 @@ Badge #1776 (`JyP9YR7FtcBfA9LCHLQHU`) was registered and its card re-anchored on
 The earlier memo-based flow and its payment [`5e3d894f…08ab53`](https://ccdexplorer.io/testnet/transaction/5e3d894fba21abbf46d7916f8555a6faa87a2c521d0dc08f318d533d3408ab53)
 remain available through `src/cli.js` and the stdio MCP.
 
-What is not shown on chain: no PLT payment was executed (the PLT path reads live token data and
-builds the sponsored `tokenUpdate`, but the demo accounts hold no PLT). The zero-knowledge proof
-above was produced by `scripts/zk-holder.mjs` from the Test IDP identity and its seed, in place of
-the Concordium Wallet extension; the demo page also offers the wallet route.
+What is not shown on chain, and why:
+
+- **PLT payment.** Testnet PLTs are issued by the Concordium team on request; the demo accounts hold
+  none, so no PLT payment has been executed yet. The PLT path is tested offline end to end (a
+  sponsored `tokenUpdate` decoded from its CBOR operations, refusals for missing balance and wrong
+  decimals, a paused token) and its chain reads were checked against six live testnet PLTs
+  (decimals and holder balances match the chain).
+- **Concordium Wallet route.** The ZK proofs above come from DalloPay's testnet demo identity (Test
+  IDP), built by `scripts/zk-holder.mjs` or, on the demo page, inside the Worker ("No wallet? Prove
+  with the DalloPay testnet demo identity"). That is the same computation a holder's wallet runs and
+  goes through the same `/api/zk/verify`. The "Prove with Concordium Wallet" button loads the wallet
+  module and asks Concordium Wallet for Web; without the extension it says so. A proof from the
+  extension has not been run.
 
 ## Competitive edge
 
@@ -142,7 +153,7 @@ Node.js 22.13 or newer.
 
 ```sh
 npm ci
-npm test                      # 21 tests, offline, real ed25519 signatures and the official x402 rules
+npm test                      # 26 tests, offline, real ed25519 signatures and the official x402 rules
 npm start                     # http://localhost:8787 (read-only without keys)
 ```
 
@@ -158,7 +169,8 @@ with its address. The service refuses non-testnet exports.
 Deploy: `npm run deploy` (builds the browser wallet bundle and runs `wrangler deploy`), then
 `wrangler secret put SPONSOR_KEY` and `wrangler secret put PAYER_KEY`.
 
-Scripts: `npm run cis8:register` (register settlement keys in CIS-8), `npm run zk:holder` (answer a
+Scripts: `npm run cis8:register` (register settlement keys in CIS-8), `node scripts/zk-demo-holder-upload.mjs`
+(load the testnet demo identity into a deployment, `ADMIN_TOKEN` secret), `npm run zk:holder` (answer a
 Verify & Access request with a testnet identity).
 
 ## Path to mainnet
