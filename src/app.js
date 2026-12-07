@@ -17,7 +17,13 @@ const json = (body, status = 200, extra = {}) => new Response(JSON.stringify(bod
   status, headers: {'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*',
     'access-control-expose-headers': 'PAYMENT-REQUIRED, PAYMENT-RESPONSE', ...extra}})
 
-export function createApp({store, chain, sponsor, payer, publicUrl, settlementKeys = {}, reg = registry, zk = null, background = p => p.catch(() => {}), plt = {info: pltInfo, list: listPlts}}) {
+function timingSafeEqual(a, b) {
+  let diff = a.length ^ b.length
+  for (let i = 0; i < Math.max(a.length, b.length); i++) diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0)
+  return diff === 0
+}
+
+export function createApp({store, chain, sponsor, payer, publicUrl, settlementKeys = {}, reg = registry, zk = null, background = p => p.catch(() => {}), plt = {info: pltInfo, list: listPlts}, adminToken = null}) {
   const audit = createAuditLog(store, {agent: {badge: DALLOPAY.badge, agentId: DALLOPAY.agentId}})
   const facilitator = sponsor ? createFacilitator({address: sponsor.address, signer: sponsor.signer, chain, tokenDecimals: async id => (await plt.info(id)).decimals}) : null
   const resolve = badge => reg.resolveBadge(badge)
@@ -283,6 +289,23 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
       await audit.append('zk.verified', {session: sessionId, purpose: row.purpose, auditRecordHash: result.anchorHash, auditAnchorTx: txHash, personalData: 'none stored'})
       return {sessionId, verified: true, auditRecordHash: result.anchorHash, auditAnchorTx: txHash, explorer: txUrl(txHash)}
     },
+    async zkDemoHolder({sessionId}, {ip} = {}) {
+      if (!zk?.demoPresentation) throw new HttpError(503, 'zk_unavailable', 'Verify & Access module not loaded')
+      const stored = store.one("SELECT v FROM settings WHERE k='zk_demo_holder'")
+      if (!stored) throw new HttpError(503, 'demo_holder_unavailable', 'No demo identity configured on this deployment')
+      if (ip && store.hit('zk-demo:' + ip, 3600) > 6) throw new HttpError(429, 'rate_limited', 'Too many demo proofs; try again later')
+      const row = store.one('SELECT * FROM zk_sessions WHERE id=?', sessionId)
+      if (!row) throw new HttpError(404, 'unknown_session', 'Unknown verification session')
+      if (row.status !== 'PENDING' || Number(row.expires) < nowSeconds()) throw new HttpError(409, 'session_closed', 'Session is not pending')
+      const presentation = await zk.demoPresentation({requestJson: JSON.parse(row.request), input: JSON.parse(stored.v), grpc: chain.grpc()})
+      await audit.append('zk.demo_holder_presented', {session: sessionId, holder: 'testnet Test IDP demo identity'})
+      return {sessionId, holder: 'DalloPay testnet demo identity (Test IDP)', presentation}
+    },
+    setDemoHolder(input) {
+      if (input?.type !== 'identity' || !input.idObject || !input.idObjectUseData || !input.ipInfo) throw new HttpError(400, 'invalid_input', 'Expected an identity commitment input')
+      store.sql.all('INSERT INTO settings(k,v,updated) VALUES (?,?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v, updated=excluded.updated', 'zk_demo_holder', JSON.stringify(input), nowSeconds())
+      return {ok: true, identityProvider: input.ipInfo.ipIdentity}
+    },
     zkSession(id) {
       const row = store.one('SELECT id,purpose,request_anchor_tx,created,expires,status,result,audit_anchor_tx FROM zk_sessions WHERE id=?', id)
       if (!row) throw new HttpError(404, 'unknown_session', 'Unknown verification session')
@@ -338,6 +361,12 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
     if ((m = path.match(/^\/api\/plt\/([A-Za-z0-9.%-]{1,128})$/))) return json(await api.plt(decodeURIComponent(m[1])))
     if (path === '/api/zk/request' && method === 'POST') return json(await api.zkRequest(await body(request), {ip}), 201)
     if (path === '/api/zk/verify' && method === 'POST') return json(await api.zkVerify(await body(request)))
+    if (path === '/api/zk/demo-holder' && method === 'POST') return json(await api.zkDemoHolder(await body(request), {ip}))
+    if (path === '/api/admin/zk-demo-holder' && method === 'PUT') {
+      const auth = request.headers.get('authorization') ?? ''
+      if (!adminToken || !timingSafeEqual(auth, 'Bearer ' + adminToken)) return json({error: 'unauthorized'}, 401)
+      return json(api.setDemoHolder(await body(request)))
+    }
     if ((m = path.match(/^\/api\/zk\/([0-9a-f]{32})$/))) return json(api.zkSession(m[1]))
     return json({error: 'not_found'}, 404)
   }

@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS zk_sessions (
   audit_anchor_tx TEXT
 );
 CREATE TABLE IF NOT EXISTS counters (k TEXT PRIMARY KEY, n INTEGER NOT NULL, window INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL, updated INTEGER NOT NULL);
 `
 
 export function sqliteAdapter(db) {

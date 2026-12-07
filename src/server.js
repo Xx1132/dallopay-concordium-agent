@@ -25,7 +25,8 @@ export const app = createApp({
   payer: loadAccount(read(process.env.PAYER_KEY_FILE), process.env.PAYER_ADDRESS),
   publicUrl,
   settlementKeys: {base: process.env.SETTLEMENT_BASE_PUB, solana: process.env.SETTLEMENT_SOLANA_PUB},
-  zk
+  zk,
+  adminToken: process.env.ADMIN_TOKEN || null
 })
 
 createServer(async (req, res) => {

@@ -19,6 +19,7 @@ export class DalloPayAgent extends DurableObject {
       publicUrl: env.PUBLIC_URL,
       settlementKeys: {base: env.SETTLEMENT_BASE_PUB || undefined, solana: env.SETTLEMENT_SOLANA_PUB || undefined},
       zk,
+      adminToken: env.ADMIN_TOKEN || null,
       background: p => ctx.waitUntil(p)
     })
   }

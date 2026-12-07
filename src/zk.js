@@ -57,3 +57,16 @@ export async function verifyPresentation({requestJson, presentationJson, session
 }
 
 export const decodeRequestAnchor = bytes => VerificationRequestV1.decodeAnchor(bytes)
+
+/**
+ * Demo holder: answer an anchored request with a testnet identity (issued by the Test IDP) whose
+ * commitment input the operator uploaded. This is what a holder's wallet computes locally; it lets
+ * judges without a Concordium identity see the real proof and verification. Proves only the
+ * requested statements (age range); no attribute value is revealed.
+ */
+export async function demoPresentation({requestJson, input, grpc}) {
+  const request = VerificationRequestV1.fromJSON(requestJson)
+  const claims = request.subjectClaims.map(c => VerifiablePresentationV1.createIdentityClaims('Testnet', input.ipInfo.ipIdentity, c.statements))
+  const presentation = await VerifiablePresentationV1.createFromAnchor(grpc, request, claims, [input], [])
+  return presentation.toJSON()
+}
