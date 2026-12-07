@@ -8,7 +8,7 @@ import * as registry from './registry.js'
 import { preflight } from './guard.js'
 import { createAuditLog } from './audit.js'
 import { auditAnchorPayload, decodeAuditAnchor, registerData, verifyRegisteredData } from './anchor.js'
-import { createFacilitator, createPaymentPayload, headers as x402h, paymentRequired, requirementsFor, sameRequirements, pltInfo, listPlts } from './x402.js'
+import { createFacilitator, createPaymentPayload, headers as x402h, paymentRequired, requirementsFor, sameRequirements, pltInfo, listPlts, pltTransferFromNode } from './x402.js'
 import { renderUi } from './ui.js'
 import { agentCard } from './card.js'
 import { handleMcp } from './mcp-http.js'
@@ -17,9 +17,9 @@ const json = (body, status = 200, extra = {}) => new Response(JSON.stringify(bod
   status, headers: {'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*',
     'access-control-expose-headers': 'PAYMENT-REQUIRED, PAYMENT-RESPONSE', ...extra}})
 
-export function createApp({store, chain, sponsor, payer, publicUrl, settlementKeys = {}, reg = registry, zk = null, background = p => p.catch(() => {})}) {
+export function createApp({store, chain, sponsor, payer, publicUrl, settlementKeys = {}, reg = registry, zk = null, background = p => p.catch(() => {}), plt = {info: pltInfo, list: listPlts}}) {
   const audit = createAuditLog(store, {agent: {badge: DALLOPAY.badge, agentId: DALLOPAY.agentId}})
-  const facilitator = sponsor ? createFacilitator({address: sponsor.address, signer: sponsor.signer, chain}) : null
+  const facilitator = sponsor ? createFacilitator({address: sponsor.address, signer: sponsor.signer, chain, tokenDecimals: async id => (await plt.info(id)).decimals}) : null
   const resolve = badge => reg.resolveBadge(badge)
 
   const publicInvoice = (inv, base = publicUrl) => inv && {
@@ -90,7 +90,7 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
       let units, decimals
       if (asset.toUpperCase() === 'CCD') { asset = 'CCD'; units = parseCcd(String(amount)); decimals = 6 }
       else {
-        const info = await pltInfo(asset)
+        const info = await plt.info(asset)
         if (info.paused) throw new HttpError(400, 'token_paused', `PLT ${asset} is paused on chain`)
         decimals = info.decimals
         if (!/^[1-9]\d{0,30}$/.test(String(amount))) throw new HttpError(400, 'invalid_amount', 'PLT amounts are integers in the smallest token unit')
@@ -174,8 +174,11 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
       // Independent cross-check through the wallet-proxy, not the path that submitted it.
       const s = await chain.status(settlement.transaction)
       const isCcd = inv.asset === 'CCD'
+      // For a PLT the wallet-proxy reports no recipient or amount: read the node's TokenTransfer event.
+      const token = isCcd ? null : await pltTransferFromNode(chain, settlement.transaction)
       const consistent = s.status === 'finalized' && s.outcome === 'success' && s.sender === settlement.payer &&
-        (!isCcd || (s.to === inv.payTo && String(s.amount) === inv.amount))
+        (isCcd ? (s.to === inv.payTo && String(s.amount) === inv.amount)
+          : (!!token && token.recipient === inv.payTo && String(token.amount) === inv.amount && token.asset === inv.asset))
       if (!consistent) {
         await audit.append('payment.pending_review', {invoice: inv.id, tx: settlement.transaction, reason: 'cross_check_mismatch'})
         return {ok: false, status: 502, error: 'cross_check_mismatch', transaction: settlement.transaction}
@@ -246,8 +249,8 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
       return {...(await chain.status(hash)), explorer: txUrl(hash)}
     },
 
-    plts: () => listPlts(),
-    plt: id => pltInfo(id),
+    plts: () => plt.list(),
+    plt: id => plt.info(id),
 
     // ---- Concordium ID / Verify & Access -------------------------------------------------------
     async zkRequest({purpose = 'merchant-settlement'}, {ip} = {}) {

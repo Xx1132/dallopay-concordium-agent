@@ -210,3 +210,60 @@ test('remote MCP over HTTP lists tools and runs one', async () => {
   assert.match(called.result.content[0].text, /JyP9YR7FtcBfA9LCHLQHU/)
   t.close()
 })
+
+// ---- Protocol-Level Tokens -------------------------------------------------------------------
+import { createPaymentPayload, headers as x402headers } from '../src/x402.js'
+
+async function payPlt(t, inv, {decimals = 6} = {}) {
+  const challenge = await t.call(`/x402/invoices/${inv.id}`)
+  assert.equal(challenge.status, 402)
+  const requirements = decodePaymentRequiredHeader(challenge.headers.get('PAYMENT-REQUIRED')).accepts[0]
+  const payload = await createPaymentPayload(requirements, {chain: t.chain, sender: t.payer.address, signer: t.payer.signer,
+    resource: {url: `https://agent.test/x402/invoices/${inv.id}`}, tokenDecimals: async () => decimals})
+  return t.call(`/x402/invoices/${inv.id}`, {headers: {'PAYMENT-SIGNATURE': x402headers.encodePaymentSignatureHeader(payload)}})
+}
+
+test('PLT: a sponsored tokenUpdate pays a token invoice; the node TokenTransfer event is cross-checked', async () => {
+  const t = testApp({payerTokens: {TUSD: {units: 5_000_000n, decimals: 6}}})
+  const inv = await newInvoice(t, {amount: '1250000', asset: 'TUSD'})
+  assert.equal(inv.asset, 'TUSD')
+  assert.equal(inv.decimals, 6)
+  const paid = await payPlt(t, inv)
+  const body = await paid.json()
+  assert.equal(paid.status, 200, JSON.stringify(body))
+  assert.equal(body.receipt.asset, 'TUSD')
+  assert.equal(body.receipt.payerFeeMicroCcd, '0')
+  const tx = t.chain.submitted[0]
+  assert.ok(tx.payload.operations, 'token update, not a CCD transfer')
+  assert.equal(tx.header.sender.toString(), t.payer.address)
+  assert.ok(tx.signatures?.sponsor, 'sponsor signed')
+  t.close()
+})
+
+test('PLT: the facilitator refuses a payer without enough tokens before anything is submitted', async () => {
+  const t = testApp({payerTokens: {TUSD: {units: 10n, decimals: 6}}})
+  const inv = await newInvoice(t, {amount: '1250000', asset: 'TUSD'})
+  const r = await payPlt(t, inv)
+  assert.equal(r.status, 402)
+  assert.match((await r.json()).error, /insufficient_token_funds/)
+  assert.equal(t.chain.submitted.length, 0)
+  t.close()
+})
+
+test('PLT: a payload built with the wrong token decimals is refused', async () => {
+  const t = testApp({payerTokens: {TUSD: {units: 5_000_000n, decimals: 6}}})
+  const inv = await newInvoice(t, {amount: '1250000', asset: 'TUSD'})
+  const r = await payPlt(t, inv, {decimals: 2})
+  assert.equal(r.status, 402)
+  assert.match((await r.json()).error, /decimals/)
+  assert.equal(t.chain.submitted.length, 0)
+  t.close()
+})
+
+test('PLT: a paused token cannot be invoiced', async () => {
+  const t = testApp({plt: (await import('./helpers.js')).fakePlt({TUSD: {decimals: 6, paused: true}})})
+  const r = await post(t.call, '/api/invoices', {amount: '100', asset: 'TUSD'})
+  assert.equal(r.status, 400)
+  assert.equal((await r.json()).error, 'token_paused')
+  t.close()
+})

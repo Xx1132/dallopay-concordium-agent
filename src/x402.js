@@ -96,7 +96,7 @@ export async function payX402(url, wallet, {fetchImpl = fetch, log = () => {}} =
 }
 
 // ---- Facilitator side -----------------------------------------------------------------------------
-export function createFacilitatorSigner({address, signer, chain, network = TESTNET.caip2}) {
+export function createFacilitatorSigner({address, signer, chain, network = TESTNET.caip2, tokenDecimals = pltDecimals}) {
   return {
     getAddress: () => address,
     getNetwork: () => network,
@@ -117,14 +117,14 @@ export function createFacilitatorSigner({address, signer, chain, network = TESTN
     },
     async getTokenBalance(address, tokenId) {
       const info = await chain.accountInfo(address)
-      const entry = (info.accountTokens ?? []).find(t => TokenId.toString(t.id) === tokenId)
+      const entry = (info.accountTokens ?? []).find(t => (t.id?.value ?? String(t.id)) === tokenId)
       return entry ? BigInt(entry.state.balance.value) : undefined
     },
-    getTokenDecimals: tokenId => pltDecimals(tokenId, chain)
+    getTokenDecimals: tokenId => tokenDecimals(tokenId)
   }
 }
 
-async function pltTransferFromNode(chain, txHash) {
+export async function pltTransferFromNode(chain, txHash) {
   try {
     const { TransactionHash } = await import('@concordium/web-sdk')
     const item = await chain.grpc().getBlockItemStatus(TransactionHash.fromHexString(txHash))
