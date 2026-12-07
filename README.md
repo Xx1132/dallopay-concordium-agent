@@ -11,7 +11,7 @@ trail whose head is anchored on chain.
 
 Everything below runs on Concordium **testnet** with test CCD. None of it is a mainnet payment.
 
-**Live demo:** `LIVE_URL` · **Remote MCP:** `LIVE_URL/mcp` · **Agent card:** `LIVE_URL/.well-known/agent-card.json`
+**Live demo:** <https://dallopay-concordium-agent.nanna5934.workers.dev> · **Remote MCP:** `POST https://dallopay-concordium-agent.nanna5934.workers.dev/mcp` · **Agent card:** <https://dallopay-concordium-agent.nanna5934.workers.dev/.well-known/agent-card.json>
 
 ## What it does
 
@@ -97,6 +97,15 @@ Accounts (all derived from one testnet-only identity issued by the Test IDP):
 | Verify & Access: anchored audit-record hash after the proof verified | [`7c137e18…1c8d1d`](https://ccdexplorer.io/testnet/transaction/7c137e1808e17b51d2095acdbdd19232b6e28df07cbfe95c2f0bbe10f61c8d1d) |
 | Sponsor account C created (credential deployment) | [`7fe2ae45…8ae37c`](https://ccdexplorer.io/testnet/transaction/7fe2ae45e0b9e20bef667f3a03e53fc5638c98ee8fdc660ce5c78f42408ae37c) |
 | Sponsor C funded with 500 test CCD from A | [`0c4e3c0f…cb9c6f`](https://ccdexplorer.io/testnet/transaction/0c4e3c0fe124b13a217b48b8446fd37018b78f47b1163890c93c55828fcb9c6f) |
+
+The same flows through the **deployed Worker** (`dallopay-concordium-agent.nanna5934.workers.dev`):
+
+| Step | Transaction |
+| --- | --- |
+| x402 payment: 0.01 CCD B → A, V1 sponsored by C (payer fee 0, sponsor fee 6.657218 CCD) | [`3b068e1e…109f60`](https://ccdexplorer.io/testnet/transaction/3b068e1ed058d886f47f8f969fcb255a0a5a046dcba86faa3e40db93f3109f60) |
+| Audit anchor after that payment (`/api/audit/anchors/{tx}` → `matches: true`) | [`bbbb7872…05a251`](https://ccdexplorer.io/testnet/transaction/bbbb787217f186649cbd6de6b207c504ab1d1a6e72a9da471d0c4e583e05a251) |
+| Verify & Access request anchored by the Worker | [`cdee138a…49f882`](https://ccdexplorer.io/testnet/transaction/cdee138ad50867f58a91e0239d532e5512f56fba0b7ac045aab12cc73949f882) |
+| Proof verified in the Worker (gRPC-web), audit-record hash anchored | [`bf1c13ab…5a4ec3`](https://ccdexplorer.io/testnet/transaction/bf1c13ab6ea59ff367dcad0781eaef6fd5ef29b24c1094bacdfee28b595a4ec3) |
 
 Balances read from the wallet-proxy after payment 1: B went from 19,993.366297 to 19,993.356297 CCD
 (exactly the 0.01 CCD invoice, no fee); the wallet-proxy reports the fee under `sponsor.cost` for C.

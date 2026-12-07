@@ -85,7 +85,10 @@ export async function resolveBadge(badge, {tool = callRegistryTool, fetchCard = 
 export async function fetchCardBytes(uri) {
   const url = new URL(uri)
   if (url.protocol !== 'https:') throw Error('Agent card must be served over HTTPS')
-  const response = await fetch(url, {redirect: 'error', signal: AbortSignal.timeout(15000)})
+  // Redirects are refused: the bytes must come from the anchored URI itself. ('manual' rather than
+  // 'error', which Cloudflare Workers reject without a compatibility flag.)
+  const response = await fetch(url, {redirect: 'manual', signal: AbortSignal.timeout(15000)})
+  if (response.type === 'opaqueredirect' || (response.status >= 300 && response.status < 400)) throw Error('Agent card URI redirects; refusing')
   if (!response.ok) throw Error('Agent card HTTP ' + response.status)
   const bytes = new Uint8Array(await response.arrayBuffer())
   if (bytes.length > 256 * 1024) throw Error('Agent card too large')
