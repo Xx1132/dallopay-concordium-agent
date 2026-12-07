@@ -6,6 +6,7 @@
 - Remote MCP (Streamable HTTP, POST): https://dallopay-concordium-agent.nanna5934.workers.dev/mcp
 - Agent card: https://dallopay-concordium-agent.nanna5934.workers.dev/.well-known/agent-card.json
 - Code: https://github.com/Xx1132/dallopay-concordium-agent
+- Demo video (2 min 20 s, recorded from the live demo): https://github.com/Xx1132/dallopay-concordium-agent/blob/main/docs/demo-video.mp4
 - Pitch deck (6 slides): https://dallopay-concordium-agent.nanna5934.workers.dev/deck · PDF: https://github.com/Xx1132/dallopay-concordium-agent/blob/main/docs/pitch-deck.pdf
 - Screenshots of the live demo: https://github.com/Xx1132/dallopay-concordium-agent/tree/main/docs/screenshots
 
@@ -17,6 +18,8 @@ Deployed Worker:
 - Verify & Access request anchor: https://ccdexplorer.io/testnet/transaction/cdee138ad50867f58a91e0239d532e5512f56fba0b7ac045aab12cc73949f882
 - Verify & Access audit-record anchor: https://ccdexplorer.io/testnet/transaction/bf1c13ab6ea59ff367dcad0781eaef6fd5ef29b24c1094bacdfee28b595a4ec3
 - Verify & Access from the demo page's demo identity (proof built in the Worker): https://ccdexplorer.io/testnet/transaction/712e94e55e256258663ca409f4193f315cc0f802e7d08e1674854611d5166ff8
+- x402 payment where both agents checked each other's badge (buyer #1981 ↔ seller #1776): https://ccdexplorer.io/testnet/transaction/6aceba622b576b064408f59678d2f4c3a2944e0f40d156acc952e6b43ecb7a2e
+- Buyer agent registered as CIS-8004 agent #1981, card re-anchored: https://ccdexplorer.io/testnet/transaction/b5690b69fe660b434b3afa07ebaa8ce47a83406f97d4c4b0764011e3931e26bc · https://ccdexplorer.io/testnet/transaction/a5ccc2f134e82057f6149ef0f7885945fb13d5dd4162ef68893852fac9ea46fc
 - Payment from a wallet with the invoice id as memo, picked up by the demo page (screenshot 06): https://ccdexplorer.io/testnet/transaction/168b2c1438163896a35aa8893d0ff8db0472c1e6ad248ca0e910135b9817dcb9
 - PLT x402 payment from the demo page, 0.25 EUDemo: https://ccdexplorer.io/testnet/transaction/4901d7889d24d4c4aba7622634c7f9ac5f48f8e4fb732d309644c799ed8386c6
 - x402 payment from the demo page, 0.01 CCD (screenshot 01): https://ccdexplorer.io/testnet/transaction/0fab39e0e4c0f6db02fcd74a58a46b9b80411e965843bec23286036c292afbbe
@@ -41,7 +44,7 @@ Agent #1776 registration and card anchor (December 5): https://ccdexplorer.io/te
 
 ## 3. Tests and implementation
 
-`npm test`: 46 tests, 46 pass (offline; real ed25519 signatures and the official `@x402/concordium`
+`npm test`: 50 tests, 50 pass (offline; real ed25519 signatures and the official `@x402/concordium`
 facilitator rules; only the network is replaced). They include an attack bench (tampered amount,
 swapped recipient, forged signature, self-payment, underpayment, PLT paid in CCD, foreign sponsor,
 expired invoice, raced double payment, reused signature), the buyer's spend mandate and the kill
@@ -84,7 +87,9 @@ SHA-256 hash-chained audit log (EU AI Act Article 12), whose head and Merkle roo
 RegisterData after each settlement and can be re-verified from the chain. Invoices can also be paid
 in a Protocol-Level Token (EUDemo on testnet) through the same sponsored path. On the buying side,
 DalloPay's agent checks a seller's x402 terms against a spend mandate (network, asset, per-purchase
-and daily caps, sponsored fee) before it signs, and it has paid another team's x402 agent this way.
+and daily caps, sponsored fee) before it signs, and it has paid another team's x402 agent this way. Agents check each other: DalloPay's buyer agent has
+its own badge (#1981), the seller verifies it before settlement (an invoice can require it), and the
+buyer looks up the seller's badge before signing.
 An operator kill switch stops every money-moving path at once, and the stop itself is in the
 anchored audit log. Anyone can also pay an invoice from their own Concordium wallet: a transfer with
 the invoice id as memo is found on chain and checked before the invoice is marked paid. Judges can run all of it

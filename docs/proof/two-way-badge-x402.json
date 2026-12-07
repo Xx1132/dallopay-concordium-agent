@@ -1,0 +1,166 @@
+{
+ "started": "2026-12-07T18:23:44.068Z",
+ "url": "https://dallopay-concordium-agent.nanna5934.workers.dev/x402/invoices/DP-6401f2ed-dd6e-4d19-bb47-8d27080fb8d6",
+ "payer": "4BMJMoLjEJYSQWx45176iYrGiRYqrGwnpsd4pJvo47jo8kpq7F",
+ "requirements": {
+  "scheme": "exact",
+  "network": "ccd:4221332d34e1694168c2a0c0b3fd0f27",
+  "amount": "10000",
+  "asset": "CCD",
+  "payTo": "3adrt6QKPAHWjBE3f4GJMLmnUDyjssh5HtsXDde8Vy5Wi5xxPe",
+  "maxTimeoutSeconds": 300,
+  "extra": {
+   "feePayer": "4pFcKv9JaHz4Jp3r8gmBWoYSjTWqwta67AgvYvsQfb4DGgg4vF",
+   "invoiceId": "DP-6401f2ed-dd6e-4d19-bb47-8d27080fb8d6",
+   "badge": "JyP9YR7FtcBfA9LCHLQHU",
+   "agentId": 1776,
+   "decimals": 6,
+   "merchant": "DalloPay",
+   "buyerBadge": "required"
+  }
+ },
+ "refusedBeforeSigning": false,
+ "status": 200,
+ "paymentResponse": {
+  "success": true,
+  "transaction": "6aceba622b576b064408f59678d2f4c3a2944e0f40d156acc952e6b43ecb7a2e",
+  "network": "ccd:4221332d34e1694168c2a0c0b3fd0f27",
+  "payer": "4BMJMoLjEJYSQWx45176iYrGiRYqrGwnpsd4pJvo47jo8kpq7F"
+ },
+ "transaction": "6aceba622b576b064408f59678d2f4c3a2944e0f40d156acc952e6b43ecb7a2e",
+ "explorer": "https://ccdexplorer.io/testnet/transaction/6aceba622b576b064408f59678d2f4c3a2944e0f40d156acc952e6b43ecb7a2e",
+ "steps": [
+  {
+   "step": "challenge",
+   "status": 402
+  },
+  {
+   "step": "mandate",
+   "ok": true,
+   "code": null,
+   "checks": [
+    {
+     "id": "scheme_exact",
+     "pass": true,
+     "detail": "exact"
+    },
+    {
+     "id": "network_pinned",
+     "pass": true,
+     "detail": "ccd:4221332d34e1694168c2a0c0b3fd0f27"
+    },
+    {
+     "id": "asset_allowed",
+     "pass": true,
+     "detail": "CCD"
+    },
+    {
+     "id": "amount_within_per_purchase_cap",
+     "pass": true,
+     "detail": "10000 <= 50000"
+    },
+    {
+     "id": "amount_within_daily_cap",
+     "pass": true,
+     "detail": "0 + 10000 <= 200000"
+    },
+    {
+     "id": "fee_sponsored",
+     "pass": true,
+     "detail": "4pFcKv9JaHz4Jp3r8gmBWoYSjTWqwta67AgvYvsQfb4DGgg4vF"
+    },
+    {
+     "id": "sponsor_is_not_payer",
+     "pass": true,
+     "detail": "4pFcKv9JaHz4Jp3r8gmBWoYSjTWqwta67AgvYvsQfb4DGgg4vF"
+    },
+    {
+     "id": "payee_is_not_payer",
+     "pass": true,
+     "detail": "3adrt6QKPAHWjBE3f4GJMLmnUDyjssh5HtsXDde8Vy5Wi5xxPe"
+    },
+    {
+     "id": "payee_not_denied",
+     "pass": true,
+     "detail": "3adrt6QKPAHWjBE3f4GJMLmnUDyjssh5HtsXDde8Vy5Wi5xxPe"
+    },
+    {
+     "id": "seller_badge",
+     "pass": true,
+     "detail": "#1776 JyP9YR7FtcBfA9LCHLQHU"
+    },
+    {
+     "id": "timeout_bounded",
+     "pass": true,
+     "detail": 300
+    }
+   ]
+  },
+  {
+   "step": "signed",
+   "sender": "4BMJMoLjEJYSQWx45176iYrGiRYqrGwnpsd4pJvo47jo8kpq7F",
+   "sponsor": "4pFcKv9JaHz4Jp3r8gmBWoYSjTWqwta67AgvYvsQfb4DGgg4vF"
+  }
+ ],
+ "body": {
+  "status": "PAID",
+  "receipt": {
+   "id": "DP-6401f2ed-dd6e-4d19-bb47-8d27080fb8d6",
+   "badge": "JyP9YR7FtcBfA9LCHLQHU",
+   "tokenId": 1776,
+   "payTo": "3adrt6QKPAHWjBE3f4GJMLmnUDyjssh5HtsXDde8Vy5Wi5xxPe",
+   "amount": "10000",
+   "asset": "CCD",
+   "decimals": 6,
+   "description": "Two-way badge check: buyer #1981 pays seller #1776",
+   "created": 1796667823,
+   "expires": 1796668723,
+   "status": "PAID",
+   "zkSession": null,
+   "buyerBadgeRequired": true,
+   "payer": "4BMJMoLjEJYSQWx45176iYrGiRYqrGwnpsd4pJvo47jo8kpq7F",
+   "txHash": "6aceba622b576b064408f59678d2f4c3a2944e0f40d156acc952e6b43ecb7a2e",
+   "block": "f11f308fdaeebcb878f223a759634df6f5c8e127122dc8fb92e2c0a09468aea9",
+   "settled": 1796667843,
+   "direct": {
+    "payTo": "3adrt6QKPAHWjBE3f4GJMLmnUDyjssh5HtsXDde8Vy5Wi5xxPe",
+    "amountCcd": "0.01",
+    "memoText": "DP-6401f2ed-dd6e-4d19-bb47-8d27080fb8d6",
+    "memoHex": "782744502d36343031663265642d646436652d346431392d626234372d386432373038306662386436"
+   },
+   "amountDisplay": "0.01 CCD",
+   "x402Url": "https://dallopay-concordium-agent.nanna5934.workers.dev/x402/invoices/DP-6401f2ed-dd6e-4d19-bb47-8d27080fb8d6",
+   "explorer": "https://ccdexplorer.io/testnet/transaction/6aceba622b576b064408f59678d2f4c3a2944e0f40d156acc952e6b43ecb7a2e",
+   "buyerAgent": {
+    "verified": true,
+    "account": "4BMJMoLjEJYSQWx45176iYrGiRYqrGwnpsd4pJvo47jo8kpq7F",
+    "badge": "JyP9XTHwmUdR351SmmuCC",
+    "tokenId": 1981,
+    "status": "Active",
+    "cardHashMatches": true,
+    "reason": null
+   },
+   "sponsor": "4pFcKv9JaHz4Jp3r8gmBWoYSjTWqwta67AgvYvsQfb4DGgg4vF",
+   "sponsorFeeMicroCcd": "6843909",
+   "payerFeeMicroCcd": "0",
+   "audit": 60
+  },
+  "settlement": {
+   "success": true,
+   "network": "ccd:4221332d34e1694168c2a0c0b3fd0f27",
+   "transaction": "6aceba622b576b064408f59678d2f4c3a2944e0f40d156acc952e6b43ecb7a2e",
+   "payer": "4BMJMoLjEJYSQWx45176iYrGiRYqrGwnpsd4pJvo47jo8kpq7F",
+   "crossCheck": {
+    "source": "https://wallet-proxy.testnet.concordium.com",
+    "status": "finalized",
+    "outcome": "success",
+    "to": "3adrt6QKPAHWjBE3f4GJMLmnUDyjssh5HtsXDde8Vy5Wi5xxPe",
+    "amount": "10000",
+    "sponsor": {
+     "cost": "6843909",
+     "sponsor": "4pFcKv9JaHz4Jp3r8gmBWoYSjTWqwta67AgvYvsQfb4DGgg4vF"
+    }
+   }
+  }
+ }
+}

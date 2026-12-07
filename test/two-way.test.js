@@ -54,3 +54,10 @@ test('two-way: the buyer refuses a seller without a verified badge when its mand
   assert.equal(checkMandate(req, {sender: PAYER, mandate: strict, seller: {verified: true, tokenId: 1776, badge: 'b'}}).ok, true)
   assert.equal(checkMandate(req, {sender: PAYER, seller: {verified: false}}).ok, true, 'reported but not required by default')
 })
+
+test('the deployed buyer card still hashes to what badge #1981 anchors on chain (setAgentURI a5ccc2f1)', async () => {
+  const { buyerCard } = await import('../src/card.js')
+  const { createHash } = await import('node:crypto')
+  const sha = createHash('sha256').update(buyerCard('https://dallopay-concordium-agent.nanna5934.workers.dev')).digest('hex')
+  assert.equal(sha, 'b4fd96899095dab27bdc40535cee26ef9e944883b7bafa8dd1cf196377bdcc5a', 'card bytes changed: re-anchor badge #1981 first')
+})

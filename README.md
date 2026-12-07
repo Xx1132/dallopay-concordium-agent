@@ -13,7 +13,7 @@ Everything below runs on Concordium **testnet** with test CCD. None of it is a m
 
 **Live demo:** <https://dallopay-concordium-agent.nanna5934.workers.dev> · **Remote MCP:** `POST https://dallopay-concordium-agent.nanna5934.workers.dev/mcp` · **Agent card:** <https://dallopay-concordium-agent.nanna5934.workers.dev/.well-known/agent-card.json>
 
-**Pitch deck (6 slides):** <https://dallopay-concordium-agent.nanna5934.workers.dev/deck> · [PDF](docs/pitch-deck.pdf)
+**Demo video (2 min 20 s):** [docs/demo-video.mp4](docs/demo-video.mp4) · **Pitch deck (6 slides):** <https://dallopay-concordium-agent.nanna5934.workers.dev/deck> · [PDF](docs/pitch-deck.pdf)
 
 Screenshots of the live demo, taken with Playwright on the deployed Worker (December 8, 2026 KST):
 
@@ -39,6 +39,7 @@ id as memo was picked up by the page [`168b2c14…17dcb9`](https://ccdexplorer.i
 | 7 | **Agents can use it** | Remote MCP over Streamable HTTP at `/mcp`, the original stdio MCP (`src/mcp.js`), and an A2A agent card at `/.well-known/agent-card.json`. |
 | 8 | **Payer-side spend mandate, and it pays other teams' agents** | When DalloPay's own buyer agent pays someone else's x402 resource, the seller's `PAYMENT-REQUIRED` is checked against a mandate before anything is signed (`src/mandate.js`: pinned network, allowed assets, per-purchase and daily caps, sponsored fee only, sponsor ≠ payer, payee ≠ payer, deny list, bounded timeout). It paid another hackathon team's x402 seller on testnet (below). |
 | 9 | **Kill switch (human oversight)** | `PUT /api/admin/halt` (operator token) stops invoices, demo signatures, x402 settlement and the facilitator at once; reads and audit verification keep working. Halting, every refusal while halted, and resuming are audit entries, so the stop is anchored on chain with the rest of the log. |
+| 11 | **Agents check each other's badge** | DalloPay's buyer agent has its own badge (#1981, card at `/.well-known/buyer-agent-card.json`). Before settlement the seller looks up the payer's CIS-8004 badge and re-hashes its card; an invoice can require it (`requireBuyerBadge`, refused with `403 guard_buyer_badge` otherwise) and the receipt names the buyer's badge. Before signing, the buyer looks up the seller's badge (`REQUIRE_SELLER_BADGE=1` makes it a hard rule in its mandate). |
 | 10 | **Anyone can pay, from any wallet** | Besides x402, a CCD invoice can be paid from any Concordium testnet account: send the amount to the merchant with the invoice id as the memo (the demo page has a Concordium Wallet for Web button and shows the address and memo to copy). The page finds the transfer in the merchant's finalized transactions and accepts it only if recipient, amount and memo match and the transaction was not used before (`POST /api/invoices/{id}/direct`). The payer pays its own fee on this path. |
 
 ## Architecture
@@ -127,6 +128,8 @@ The same flows through the **deployed Worker** (`dallopay-concordium-agent.nanna
 | Proof verified in the Worker (gRPC-web), audit-record hash anchored | [`bf1c13ab…5a4ec3`](https://ccdexplorer.io/testnet/transaction/bf1c13ab6ea59ff367dcad0781eaef6fd5ef29b24c1094bacdfee28b595a4ec3) |
 | Demo-identity proof built inside the Worker (2.4 s), verified, audit-record hash anchored; the same session then opened a 150 CCD invoice | [`712e94e5…166ff8`](https://ccdexplorer.io/testnet/transaction/712e94e55e256258663ca409f4193f315cc0f802e7d08e1674854611d5166ff8) |
 | Sponsor C topped up with 3,000 test CCD from A | [`7f163179…8dc433`](https://ccdexplorer.io/testnet/transaction/7f163179b2e388560ad33ff77a36e72bd8291ff7f15cd6f8fb08f08a1b8dc433) |
+| Buyer agent registered as CIS-8004 agent #1981 / card re-anchored (official `badge-check`: every check true) | [`b5690b69…1e26bc`](https://ccdexplorer.io/testnet/transaction/b5690b69fe660b434b3afa07ebaa8ce47a83406f97d4c4b0764011e3931e26bc) / [`a5ccc2f1…ea46fc`](https://ccdexplorer.io/testnet/transaction/a5ccc2f134e82057f6149ef0f7885945fb13d5dd4162ef68893852fac9ea46fc) |
+| x402 payment where both agents checked each other: buyer #1981 checked seller #1776 before signing, the invoice required the buyer's badge and the seller verified it before settlement ([record](docs/proof/two-way-badge-x402.json)) | [`6aceba62…cb7a2e`](https://ccdexplorer.io/testnet/transaction/6aceba622b576b064408f59678d2f4c3a2944e0f40d156acc952e6b43ecb7a2e) |
 | Direct wallet payment: 0.01 CCD transfer with the invoice id as memo, found by the page and settled | [`168b2c14…17dcb9`](https://ccdexplorer.io/testnet/transaction/168b2c1438163896a35aa8893d0ff8db0472c1e6ad248ca0e910135b9817dcb9) |
 | PLT x402 payment from the demo page (EUDemo selected), 0.25 EUDemo | [`4901d788…8386c6`](https://ccdexplorer.io/testnet/transaction/4901d7889d24d4c4aba7622634c7f9ac5f48f8e4fb732d309644c799ed8386c6) |
 | **PLT x402 payment:** 0.5 EUDemo B → A as a sponsored `tokenUpdate` (payer fee 0, sponsor fee 8.498224 CCD), `TokenTransfer` event cross-checked | [`08b72311…65f8c9`](https://ccdexplorer.io/testnet/transaction/08b72311a9924b4fd29237325f9a8f9352d9f61b075ae6fa81db48c9fa65f8c9) |
@@ -182,6 +185,7 @@ Every row is a command or a link, not a claim.
 | Nothing reaches the chain when an attacker tampers | `node --test test/adversarial.test.js`: edited amount, swapped recipient, forged signature, self-payment, underpayment, PLT paid in CCD, foreign sponsor, expired invoice, two signatures raced at one invoice, a signature reused on a twin invoice; each asserts zero submitted transactions |
 | The buyer refuses bad sellers before signing | `node --test test/mandate.test.js` |
 | The audit log has not been edited | `GET /api/audit` recomputes the chain; `GET /api/audit/anchors/{tx}` re-reads the anchored bytes from chain |
+| The agents check each other | `node --test test/two-way.test.js`, and the receipt of [`6aceba62…cb7a2e`](https://ccdexplorer.io/testnet/transaction/6aceba622b576b064408f59678d2f4c3a2944e0f40d156acc952e6b43ecb7a2e) in [docs/proof](docs/proof/two-way-badge-x402.json) |
 | The operator can stop it | The kill-switch drill above, and its audit entries `agent.halted`, `payment.refused_halted`, `agent.resumed` |
 
 ## Run
@@ -190,7 +194,7 @@ Node.js 22.13 or newer.
 
 ```sh
 npm ci
-npm test                      # 46 tests, offline, real ed25519 signatures and the official x402 rules
+npm test                      # 50 tests, offline, real ed25519 signatures and the official x402 rules
 npm run smoke:live            # GET-only checks of the deployed agent (no keys)
 npm start                     # http://localhost:8787 (read-only without keys)
 ```
