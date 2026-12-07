@@ -63,7 +63,27 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
     }
   }
 
+  // Kill switch (human oversight, EU AI Act Art. 14): an operator stops every path that can move
+  // money or sponsor a fee. Reads and audit verification keep working; the switch itself is audited.
+  const haltState = () => {
+    const r = store.one("SELECT v, updated FROM settings WHERE k='halt'")
+    const v = r ? JSON.parse(r.v) : null
+    return v?.halted ? {halted: true, reason: v.reason ?? null, since: Number(r.updated)} : {halted: false}
+  }
+  const assertRunning = () => {
+    const h = haltState()
+    if (h.halted) throw new HttpError(503, 'agent_halted', 'The operator has halted this agent: no invoices, signatures or sponsored payments' + (h.reason ? ` (${h.reason})` : ''))
+  }
+
   const api = {
+    async setHalt({halted, reason} = {}) {
+      if (typeof halted !== 'boolean') throw new HttpError(400, 'invalid_input', 'Expected {halted: true|false, reason?}')
+      const note = reason ? String(reason).slice(0, 200) : null
+      store.sql.all('INSERT INTO settings(k,v,updated) VALUES (?,?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v, updated=excluded.updated', 'halt', JSON.stringify({halted, reason: note}), nowSeconds())
+      const entry = await audit.append(halted ? 'agent.halted' : 'agent.resumed', {reason: note})
+      return {...haltState(), audit: entry.seq}
+    },
+
     async status() {
       let network = null, networkError = null
       try { network = await chain.network() } catch (e) { networkError = e.message }
@@ -71,7 +91,7 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
       const anchor = store.one("SELECT * FROM anchors WHERE status='finalized' ORDER BY id DESC LIMIT 1")
       return {
         service: 'DalloPay Trusted Payment Agent', network: TESTNET.name, caip2: TESTNET.caip2, node: network, nodeError: networkError,
-        badge: DALLOPAY.badge, agentId: DALLOPAY.agentId, merchant: DALLOPAY.merchantAccount,
+        badge: DALLOPAY.badge, agentId: DALLOPAY.agentId, merchant: DALLOPAY.merchantAccount, halt: haltState(),
         facilitator: sponsor ? {feePayer: sponsor.address} : null, demoPayer: payer?.address ?? null,
         registries: {cis8004: TESTNET.cis8004.text, cis8: TESTNET.cis8.text, mcp: TESTNET.registryMcp, indexer: TESTNET.indexer},
         audit: head, lastAnchor: anchor && {txHash: anchor.tx_hash, auditSeq: Number(anchor.audit_seq), explorer: txUrl(anchor.tx_hash)},
@@ -91,6 +111,7 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
     },
 
     async createInvoice({badge = DALLOPAY.badge, amount, asset = 'CCD', description, payTo, zkSession}, {ip} = {}) {
+      assertRunning()
       if (ip && store.hit('inv:' + ip, 3600) > 30) throw new HttpError(429, 'rate_limited', 'Too many invoices from this address; try again later')
       asset = String(asset || 'CCD')
       let units, decimals
@@ -133,6 +154,11 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
         return json({status: 'PAID', receipt: publicInvoice(inv)}, 200, {'PAYMENT-RESPONSE': x402h.encodePaymentResponseHeader({success: true, transaction: inv.txHash, network: TESTNET.caip2, payer: inv.payer})})
       }
       if (!facilitator) return json({error: 'facilitator_unavailable', message: 'No sponsor key configured on this deployment'}, 503)
+      const halt = haltState()
+      if (halt.halted) {
+        await audit.append('payment.refused_halted', {invoice: id})
+        return json({error: 'agent_halted', message: 'The operator has halted this agent; nothing was signed or submitted', halt}, 503)
+      }
       const record = await resolve(inv.badge)
       const verdict = preflight({badgeRecord: record, invoice: inv, payTo: inv.payTo, phase: paymentHeader ? 'settle' : 'challenge',
         highValue: inv.asset === 'CCD' && BigInt(inv.amount) >= LIMITS.highValueMicroCcd, zkVerified: !!inv.zkSession})
@@ -201,14 +227,17 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
     /** Demo-only payer agent: signs as sender for an invoice of this service, within strict limits. */
     async demoPayerSign(invoiceId, {ip} = {}) {
       if (!payer || !facilitator) throw new HttpError(503, 'demo_payer_disabled', 'Demo payer is not configured on this deployment')
+      assertRunning()
       const inv = store.invoice(invoiceId)
       if (!inv) throw new HttpError(404, 'unknown_invoice', 'Unknown invoice')
-      if (inv.asset !== 'CCD' || BigInt(inv.amount) > LIMITS.demoMaxMicroCcd) throw new HttpError(400, 'demo_limit', `The demo payer pays native CCD invoices up to ${formatCcd(LIMITS.demoMaxMicroCcd)} CCD`)
+      const pltMax = LIMITS.demoPlt[inv.asset]
+      const withinLimit = inv.asset === 'CCD' ? BigInt(inv.amount) <= LIMITS.demoMaxMicroCcd : (pltMax != null && BigInt(inv.amount) <= pltMax)
+      if (!withinLimit) throw new HttpError(400, 'demo_limit', `The demo payer pays CCD invoices up to ${formatCcd(LIMITS.demoMaxMicroCcd)} CCD and ${Object.entries(LIMITS.demoPlt).map(([t, n]) => `${t} up to ${n} units`).join(', ')}`)
       if (inv.payTo === payer.address) throw new HttpError(400, 'self_payment', 'Demo payer cannot pay itself')
       if (ip && store.hit('pay-ip:' + ip, 3600) > LIMITS.demoPaymentsPerIpPerHour) throw new HttpError(429, 'rate_limited', 'Demo payment limit reached for your address; try again within an hour')
       if (store.hit('pay-day', 86400) > LIMITS.demoPaymentsPerDay) throw new HttpError(429, 'rate_limited', 'Daily demo payment budget reached')
       const requirements = requirementsFor(inv, facilitator.feePayer)
-      const payload = await createPaymentPayload(requirements, {chain, sender: payer.address, signer: payer.signer,
+      const payload = await createPaymentPayload(requirements, {chain, sender: payer.address, signer: payer.signer, tokenDecimals: async id => (await plt.info(id)).decimals,
         resource: {url: `${publicUrl}/x402/invoices/${inv.id}`, mimeType: 'application/json'}})
       return {paymentSignature: x402h.encodePaymentSignatureHeader(payload), payload, sender: payer.address, sponsor: facilitator.feePayer}
     },
@@ -340,6 +369,7 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
     if (path === '/facilitator/supported') return json(facilitator ? facilitator.supported() : {kinds: []})
     if ((path === '/facilitator/verify' || path === '/facilitator/settle') && method === 'POST') {
       if (!facilitator) return json({error: 'facilitator_unavailable'}, 503)
+      if (haltState().halted) return json({isValid: false, success: false, invalidReason: 'agent_halted'}, 503)
       const {paymentPayload, paymentRequirements} = await body(request)
       const inv = store.invoice(paymentRequirements?.extra?.invoiceId)
       // This facilitator sponsors DalloPay invoices only: requirements must be the ones we issued.
@@ -362,6 +392,11 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
     if (path === '/api/zk/request' && method === 'POST') return json(await api.zkRequest(await body(request), {ip}), 201)
     if (path === '/api/zk/verify' && method === 'POST') return json(await api.zkVerify(await body(request)))
     if (path === '/api/zk/demo-holder' && method === 'POST') return json(await api.zkDemoHolder(await body(request), {ip}))
+    if (path === '/api/admin/halt' && method === 'PUT') {
+      const auth = request.headers.get('authorization') ?? ''
+      if (!adminToken || !timingSafeEqual(auth, 'Bearer ' + adminToken)) return json({error: 'unauthorized'}, 401)
+      return json(await api.setHalt(await body(request)))
+    }
     if (path === '/api/admin/zk-demo-holder' && method === 'PUT') {
       const auth = request.headers.get('authorization') ?? ''
       if (!adminToken || !timingSafeEqual(auth, 'Bearer ' + adminToken)) return json({error: 'unauthorized'}, 401)

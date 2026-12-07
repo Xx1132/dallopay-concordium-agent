@@ -1,0 +1,34 @@
+name: ci
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+  live-smoke:
+    # GET-only checks of the deployed agent: card hash equals the on-chain anchor, official badge-check,
+    # audit hash chain, x402 and MCP endpoints, kill switch not engaged. No keys, no transactions.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: node scripts/smoke-live.mjs
+        env:
+          AGENT_URL: https://dallopay-concordium-agent.nanna5934.workers.dev

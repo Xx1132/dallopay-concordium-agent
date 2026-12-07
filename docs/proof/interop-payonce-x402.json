@@ -1,0 +1,165 @@
+{
+ "started": "2026-12-07T17:01:54.401Z",
+ "url": "https://payonce-api-n98a.onrender.com/api/x402/check-payee?payee=3adrt6QKPAHWjBE3f4GJMLmnUDyjssh5HtsXDde8Vy5Wi5xxPe&name=DalloPay",
+ "payer": "4BMJMoLjEJYSQWx45176iYrGiRYqrGwnpsd4pJvo47jo8kpq7F",
+ "requirements": {
+  "scheme": "exact",
+  "network": "ccd:4221332d34e1694168c2a0c0b3fd0f27",
+  "amount": "10000",
+  "asset": "CCD",
+  "payTo": "42jaZZgd69oXcGWPNjCjYfcbe4Z2fyewYAwyfFBHZLqVzmRjNB",
+  "maxTimeoutSeconds": 300,
+  "extra": {
+   "feePayer": "42jaZZgd69oXcGWPNjCjYfcbe4Z2fyewYAwyfFBHZLqVzmRjNB"
+  }
+ },
+ "refusedBeforeSigning": false,
+ "status": 200,
+ "paymentResponse": {
+  "success": true,
+  "transaction": "f2d22e065033340af76d1aac98ea60f9b72d7b4f93c1546554f4aa82fddf0d7a",
+  "network": "ccd:4221332d34e1694168c2a0c0b3fd0f27",
+  "payer": "4BMJMoLjEJYSQWx45176iYrGiRYqrGwnpsd4pJvo47jo8kpq7F"
+ },
+ "transaction": "f2d22e065033340af76d1aac98ea60f9b72d7b4f93c1546554f4aa82fddf0d7a",
+ "explorer": "https://ccdexplorer.io/testnet/transaction/f2d22e065033340af76d1aac98ea60f9b72d7b4f93c1546554f4aa82fddf0d7a",
+ "steps": [
+  {
+   "step": "challenge",
+   "status": 402
+  },
+  {
+   "step": "mandate",
+   "ok": true,
+   "code": null,
+   "checks": [
+    {
+     "id": "scheme_exact",
+     "pass": true,
+     "detail": "exact"
+    },
+    {
+     "id": "network_pinned",
+     "pass": true,
+     "detail": "ccd:4221332d34e1694168c2a0c0b3fd0f27"
+    },
+    {
+     "id": "asset_allowed",
+     "pass": true,
+     "detail": "CCD"
+    },
+    {
+     "id": "amount_within_per_purchase_cap",
+     "pass": true,
+     "detail": "10000 <= 50000"
+    },
+    {
+     "id": "amount_within_daily_cap",
+     "pass": true,
+     "detail": "0 + 10000 <= 200000"
+    },
+    {
+     "id": "fee_sponsored",
+     "pass": true,
+     "detail": "42jaZZgd69oXcGWPNjCjYfcbe4Z2fyewYAwyfFBHZLqVzmRjNB"
+    },
+    {
+     "id": "sponsor_is_not_payer",
+     "pass": true,
+     "detail": "42jaZZgd69oXcGWPNjCjYfcbe4Z2fyewYAwyfFBHZLqVzmRjNB"
+    },
+    {
+     "id": "payee_is_not_payer",
+     "pass": true,
+     "detail": "42jaZZgd69oXcGWPNjCjYfcbe4Z2fyewYAwyfFBHZLqVzmRjNB"
+    },
+    {
+     "id": "payee_not_denied",
+     "pass": true,
+     "detail": "42jaZZgd69oXcGWPNjCjYfcbe4Z2fyewYAwyfFBHZLqVzmRjNB"
+    },
+    {
+     "id": "timeout_bounded",
+     "pass": true,
+     "detail": 300
+    }
+   ]
+  },
+  {
+   "step": "signed",
+   "sender": "4BMJMoLjEJYSQWx45176iYrGiRYqrGwnpsd4pJvo47jo8kpq7F",
+   "sponsor": "42jaZZgd69oXcGWPNjCjYfcbe4Z2fyewYAwyfFBHZLqVzmRjNB"
+  }
+ ],
+ "body": {
+  "verdict": "UNVERIFIED",
+  "payable": false,
+  "verified_name": null,
+  "verified_country": null,
+  "identity_kind": "person",
+  "standin": false,
+  "reasons": [
+   "Verification not possible: the payee account is backed by a personal identity (provider 0) and has presented no name proof, so nothing stands behind \"DalloPay\"."
+  ],
+  "checks": [
+   {
+    "id": "account_exists",
+    "ok": true,
+    "detail": "payee account exists on chain"
+   },
+   {
+    "id": "account_identity",
+    "ok": true,
+    "detail": "payee account credential issued by identity provider 0 (personal identity provider)"
+   },
+   {
+    "id": "payee_book_bound",
+    "ok": false,
+    "detail": "payee book status NotBound (version 0)"
+   },
+   {
+    "id": "cooling_off_over",
+    "ok": false,
+    "detail": "not bound yet"
+   }
+  ],
+  "subject": {
+   "network": "Testnet",
+   "contract": "<13172,0>",
+   "seller": "3adrt6QKPAHWjBE3f4GJMLmnUDyjssh5HtsXDde8Vy5Wi5xxPe",
+   "payee": "3adrt6QKPAHWjBE3f4GJMLmnUDyjssh5HtsXDde8Vy5Wi5xxPe",
+   "invoice_name": "DalloPay",
+   "book": {
+    "status": "NotBound"
+   },
+   "proof_source": null,
+   "proof_anchor": null
+  },
+  "evidence_hash": "2d69a6f6af1cfb7791fbba613b697236a7e2f6e1f8c05bb975d833363cd40df1",
+  "checked_at": "2026-12-07T17:02:01.020Z",
+  "buyer_ack": null,
+  "acknowledge": null,
+  "pq_bound": false,
+  "pq": {
+   "bound": false
+  },
+  "cross_chain": {},
+  "epc_verdict": "unverified",
+  "paid": {
+   "amount_ccd": "0.01",
+   "tx_hash": "f2d22e065033340af76d1aac98ea60f9b72d7b4f93c1546554f4aa82fddf0d7a",
+   "explorer_url": "https://ccdexplorer.io/testnet/transaction/f2d22e065033340af76d1aac98ea60f9b72d7b4f93c1546554f4aa82fddf0d7a"
+  },
+  "buyer": {
+   "mode": "optional",
+   "payer": "4BMJMoLjEJYSQWx45176iYrGiRYqrGwnpsd4pJvo47jo8kpq7F",
+   "agent": null,
+   "mandate": null,
+   "verified": false,
+   "reasons": [
+    "X-Buyer-Agent (the buyer agent’s registry token) was not presented",
+    "X-Buyer-Mandate (the hash of the buyer’s signed spend mandate) was not presented"
+   ]
+  }
+ }
+}

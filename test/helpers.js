@@ -86,13 +86,13 @@ export function fakeChain(accounts) {
   return chain
 }
 
-export function testApp({record, accounts, payerTokens, plt = fakePlt()} = {}) {
+export function testApp({record, accounts, payerTokens, plt = fakePlt(), adminToken = null} = {}) {
   const sponsor = account(3), payer = {...account(2), tokens: payerTokens}
   const chain = fakeChain(accounts ?? [sponsor, payer, account(1)])
   const db = new DatabaseSync(':memory:')
   const store = createStore(sqliteAdapter(db))
   const pending = []
-  const app = createApp({store, chain, sponsor, payer, publicUrl: 'https://agent.test', reg: fakeRegistry(record), plt, background: p => pending.push(p)})
+  const app = createApp({store, chain, sponsor, payer, publicUrl: 'https://agent.test', reg: fakeRegistry(record), plt, adminToken, background: p => pending.push(p)})
   const call = (path, init = {}) => app.fetch(new Request('https://agent.test' + path, {...init, headers: {'content-type': 'application/json', ...(init.headers ?? {})}}))
   return {app, chain, store, sponsor, payer, call, settle: () => Promise.all(pending), close: () => db.close()}
 }

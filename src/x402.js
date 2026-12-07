@@ -80,19 +80,25 @@ export async function createPaymentPayload(requirements, {chain, sender, signer,
 }
 
 /** Full client: GET -> 402 -> sign -> GET with PAYMENT-SIGNATURE -> receipt. Used by the CLI. */
-export async function payX402(url, wallet, {fetchImpl = fetch, log = () => {}} = {}) {
+export async function payX402(url, wallet, {fetchImpl = fetch, log = () => {}, mandate = null, headers = {}} = {}) {
   const first = await fetchImpl(url)
   log({step: 'challenge', status: first.status})
   if (first.status !== 402) throw Error(`Expected HTTP 402, got ${first.status}: ${(await first.text()).slice(0, 300)}`)
   const required = decodePaymentRequiredHeader(first.headers.get('PAYMENT-REQUIRED'))
   const requirements = required.accepts.find(r => r.scheme === 'exact' && r.network === TESTNET.caip2)
   if (!requirements) throw Error('No Concordium exact requirements offered')
+  if (mandate) {
+    // Payer-side guard: the seller's terms are checked against the spend mandate before anything is signed.
+    const verdict = mandate(requirements)
+    log({step: 'mandate', ok: verdict.ok, code: verdict.code, checks: verdict.checks})
+    if (!verdict.ok) return {status: 0, refusedBeforeSigning: true, mandate: verdict, requirements, body: null, paymentResponse: null}
+  }
   const payload = await createPaymentPayload(requirements, {...wallet, resource: required.resource})
   log({step: 'signed', sender: wallet.sender, sponsor: requirements.extra.feePayer})
-  const second = await fetchImpl(url, {headers: {'PAYMENT-SIGNATURE': encodePaymentSignatureHeader(payload)}})
+  const second = await fetchImpl(url, {headers: {...headers, 'PAYMENT-SIGNATURE': encodePaymentSignatureHeader(payload)}})
   const body = await second.json()
   const response = second.headers.get('PAYMENT-RESPONSE')
-  return {status: second.status, body, paymentResponse: response ? decodePaymentResponseHeader(response) : null}
+  return {status: second.status, body, requirements, paymentResponse: response ? decodePaymentResponseHeader(response) : null}
 }
 
 // ---- Facilitator side -----------------------------------------------------------------------------

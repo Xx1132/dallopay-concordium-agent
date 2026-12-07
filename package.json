@@ -11,7 +11,9 @@
     "build:web": "esbuild web/zk-wallet.js --bundle --format=esm --platform=browser --minify --outfile=public/static/zk-wallet.js --define:global=globalThis",
     "deploy": "npm run build:web && wrangler deploy",
     "cis8:register": "node scripts/cis8-register.mjs",
-    "zk:holder": "node scripts/zk-holder.mjs"
+    "zk:holder": "node scripts/zk-holder.mjs",
+    "pay:x402": "node scripts/pay-x402.mjs",
+    "smoke:live": "node scripts/smoke-live.mjs"
   },
   "repository": {
     "type": "git",
