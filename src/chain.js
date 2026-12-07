@@ -16,6 +16,8 @@ export function createChain({grpcClient, walletProxy = TESTNET.walletProxy, pref
   const locks = new Map(), issued = new Map()
 
   const chain = {
+    /** Latest finalized transactions of an account, newest first (wallet-proxy), used to find a memo payment. */
+    accountTransactions: (address, limit = 100) => wp(`/v1/accTransactions/${address}?order=descending&limit=${limit}`),
     grpc,
     async network() {
       const status = await grpc().getConsensusStatus()

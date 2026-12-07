@@ -24,6 +24,11 @@ function timingSafeEqual(a, b) {
   return diff === 0
 }
 
+// A direct payment carries the invoice id as its memo. Concordium wallets encode a text memo as a CBOR
+// text string; a raw UTF-8 memo is accepted too.
+const memoHexFor = id => { const b = new TextEncoder().encode(id); return toHex(Uint8Array.from([0x78, b.length, ...b])) }
+const memoMatches = (hex, id) => { const h = String(hex ?? '').toLowerCase(); return h === memoHexFor(id) || h === toHex(new TextEncoder().encode(id)) }
+
 function formatUnits(units, decimals) {
   const n = BigInt(units), d = Number(decimals), base = 10n ** BigInt(d)
   const frac = d ? (n % base).toString().padStart(d, '0').replace(/0+$/, '') : ''
@@ -36,7 +41,7 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
   const resolve = badge => reg.resolveBadge(badge)
 
   const publicInvoice = (inv, base = publicUrl) => inv && {
-    ...inv, amountDisplay: inv.asset === 'CCD' ? formatCcd(inv.amount) + ' CCD' : `${formatUnits(inv.amount, inv.decimals)} ${inv.asset} (${inv.amount} units)`,
+    ...inv, direct: inv.asset === 'CCD' ? {payTo: inv.payTo, amountCcd: formatCcd(inv.amount), memoText: inv.id, memoHex: memoHexFor(inv.id)} : null, amountDisplay: inv.asset === 'CCD' ? formatCcd(inv.amount) + ' CCD' : `${formatUnits(inv.amount, inv.decimals)} ${inv.asset} (${inv.amount} units)`,
     x402Url: `${base}/x402/invoices/${inv.id}`, explorer: inv.txHash ? txUrl(inv.txHash) : null
   }
 
@@ -152,6 +157,48 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
       if (!inv) throw new HttpError(404, 'unknown_invoice', 'Unknown invoice')
       return publicInvoice(inv)
     },
+    /**
+     * Payment from any Concordium account: a CCD transfer with the invoice id as memo, sent from the
+     * payer's own wallet (the payer pays its own fee). Given a transaction hash, or found in the payee's
+     * latest finalized transactions, it is accepted only if the node reports a finalized, successful
+     * transfer of exactly the invoice amount to payTo carrying this invoice's memo, not used before.
+     */
+    async directPayment(id, {txHash} = {}, {ip} = {}) {
+      const inv = store.invoice(id)
+      if (!inv) throw new HttpError(404, 'unknown_invoice', 'Unknown invoice')
+      if (inv.status === 'PAID') return {status: 'PAID', receipt: publicInvoice(inv)}
+      if (inv.asset !== 'CCD') throw new HttpError(400, 'direct_ccd_only', 'Direct wallet payments are for CCD invoices; PLT invoices are paid over x402')
+      if (ip && store.hit('direct:' + ip, 3600) > 240) throw new HttpError(429, 'rate_limited', 'Too many checks; try again later')
+      let hash = txHash ? String(txHash).toLowerCase() : null
+      if (hash && !/^[0-9a-f]{64}$/.test(hash)) throw new HttpError(400, 'invalid_tx_hash', 'Expected a 64-character transaction hash')
+      if (!hash) {
+        const list = await chain.accountTransactions(inv.payTo)
+        const found = (list?.transactions ?? []).find(t => t.details?.type === 'transferWithMemo' && t.details.transferDestination === inv.payTo && memoMatches(t.details.memo, inv.id))
+        if (!found) return {status: 'WAITING', invoice: id, payTo: inv.payTo, amountCcd: formatCcd(inv.amount), memoText: inv.id}
+        hash = found.transactionHash
+      }
+      if (store.one('SELECT id FROM invoices WHERE tx_hash=?', hash)) throw new HttpError(409, 'tx_already_used', 'This transaction already settled an invoice')
+      const s = await chain.status(hash)
+      const checks = [
+        {id: 'finalized', pass: s.status === 'finalized', detail: s.status},
+        {id: 'success', pass: s.outcome === 'success', detail: s.outcome},
+        {id: 'recipient_is_payTo', pass: s.to === inv.payTo, detail: s.to},
+        {id: 'amount_exact', pass: String(s.amount) === inv.amount, detail: `${s.amount} vs ${inv.amount}`},
+        {id: 'memo_is_invoice', pass: memoMatches(s.memo, inv.id), detail: s.memo},
+        {id: 'payer_is_not_payee', pass: !!s.sender && s.sender !== inv.payTo, detail: s.sender}
+      ]
+      if (checks.some(c => !c.pass)) {
+        await audit.append('payment.rejected', {invoice: id, method: 'direct-transfer-with-memo', tx: hash, failed: checks.filter(c => !c.pass).map(c => c.id)})
+        throw new HttpError(409, 'direct_payment_mismatch', 'The transaction does not pay this invoice', {checks})
+      }
+      if (!store.lockInvoice(id)) throw new HttpError(409, 'invoice_not_open', 'Invoice is not open')
+      store.finishInvoice(id, {payer: s.sender, txHash: hash, block: s.blockHashes?.[0] ?? null, settled: nowSeconds()})
+      const entry = await audit.append('payment.settled', {invoice: id, method: 'direct-transfer-with-memo', tx: hash, payer: s.sender, payTo: inv.payTo,
+        amount: inv.amount, asset: 'CCD', payerFeeMicroCcd: s.cost ?? null})
+      background(anchorNow('payment.settled').catch(() => {}))
+      return {status: 'PAID', method: 'direct-transfer-with-memo', receipt: {...publicInvoice(store.invoice(id)), payerFeeMicroCcd: s.cost ?? null, audit: entry.seq}, checks}
+    },
+
     listInvoices: () => store.recentInvoices(25).map(i => publicInvoice(i)),
 
     /** The resource-server half of x402. Returns a Response. */
@@ -375,6 +422,7 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
     if (path === '/api/invoices' && method === 'POST') return json(await api.createInvoice(await body(request), {ip}), 201)
     if (path === '/api/invoices' && method === 'GET') return json(api.listInvoices())
     if ((m = path.match(/^\/api\/invoices\/(DP-[0-9a-f-]{36})$/))) return json(api.getInvoice(m[1]))
+    if ((m = path.match(/^\/api\/invoices\/(DP-[0-9a-f-]{36})\/direct$/)) && method === 'POST') return json(await api.directPayment(m[1], await body(request), {ip}))
     if ((m = path.match(/^\/x402\/invoices\/(DP-[0-9a-f-]{36})$/)) && method === 'GET') return api.x402(m[1], request.headers.get('PAYMENT-SIGNATURE'), `${publicUrl}/x402/invoices/${m[1]}`)
     if (path === '/facilitator/supported') return json(facilitator ? facilitator.supported() : {kinds: []})
     if ((path === '/facilitator/verify' || path === '/facilitator/settle') && method === 'POST') {
