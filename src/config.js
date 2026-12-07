@@ -34,3 +34,11 @@ export const LIMITS = Object.freeze({
 
 export const txUrl = hash => `${TESTNET.explorer}/transaction/${hash}`
 export const accountUrl = address => `${TESTNET.explorer}/account/${address}`
+
+// The live agent card that badge #1776 anchors with setAgentURI. Any change to src/card.js changes
+// these bytes and breaks the on-chain hash check, so the test suite pins the hash: re-anchor first.
+export const ANCHORED_CARD = Object.freeze({
+  publicUrl: 'https://dallopay-concordium-agent.nanna5934.workers.dev',
+  uri: 'https://dallopay-concordium-agent.nanna5934.workers.dev/.well-known/agent-card.json',
+  sha256: '0b56ad95da549e659ec1a8506ea9d9c79c9158934375cd584531e7eeaef2280f'
+})

@@ -286,3 +286,10 @@ test('demo holder: the admin upload needs the bearer token and an identity input
   assert.equal((await none.json()).error, 'demo_holder_unavailable')
   db.close()
 })
+
+test('the deployed agent card still hashes to what badge #1776 anchors on chain', async () => {
+  const { ANCHORED_CARD } = await import('../src/config.js')
+  const bytes = new TextEncoder().encode(agentCard(ANCHORED_CARD.publicUrl))
+  const hash = Buffer.from(await crypto.subtle.digest('SHA-256', bytes)).toString('hex')
+  assert.equal(hash, ANCHORED_CARD.sha256, 'card.js changed: re-anchor with setAgentURI before deploying')
+})
