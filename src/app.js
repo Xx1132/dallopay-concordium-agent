@@ -10,6 +10,7 @@ import { createAuditLog } from './audit.js'
 import { auditAnchorPayload, decodeAuditAnchor, registerData, verifyRegisteredData } from './anchor.js'
 import { createFacilitator, createPaymentPayload, headers as x402h, paymentRequired, requirementsFor, sameRequirements, pltInfo, listPlts, pltTransferFromNode } from './x402.js'
 import { renderUi } from './ui.js'
+import { renderDeck } from './deck.js'
 import { agentCard } from './card.js'
 import { handleMcp } from './mcp-http.js'
 
@@ -93,6 +94,7 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
         service: 'DalloPay Trusted Payment Agent', network: TESTNET.name, caip2: TESTNET.caip2, node: network, nodeError: networkError,
         badge: DALLOPAY.badge, agentId: DALLOPAY.agentId, merchant: DALLOPAY.merchantAccount, halt: haltState(),
         facilitator: sponsor ? {feePayer: sponsor.address} : null, demoPayer: payer?.address ?? null,
+        settlementKeys: {base: settlementKeys.base ?? null, solana: settlementKeys.solana ?? null},
         registries: {cis8004: TESTNET.cis8004.text, cis8: TESTNET.cis8.text, mcp: TESTNET.registryMcp, indexer: TESTNET.indexer},
         audit: head, lastAnchor: anchor && {txHash: anchor.tx_hash, auditSeq: Number(anchor.audit_seq), explorer: txUrl(anchor.tx_hash)},
         endpoints: {mcp: publicUrl + '/mcp', agentCard: publicUrl + '/.well-known/agent-card.json', x402: publicUrl + '/x402/invoices/{id}', facilitator: publicUrl + '/facilitator'}
@@ -148,6 +150,7 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
 
     /** The resource-server half of x402. Returns a Response. */
     async x402(id, paymentHeader, resourceUrl) {
+      resourceUrl ||= `${publicUrl}/x402/invoices/${id}`
       const inv = store.invoice(id)
       if (!inv) return json({error: 'unknown_invoice'}, 404)
       if (inv.status === 'PAID') {
@@ -356,6 +359,7 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
       'access-control-allow-headers': 'content-type, PAYMENT-SIGNATURE, mcp-protocol-version, mcp-session-id, accept', 'access-control-expose-headers': 'PAYMENT-REQUIRED, PAYMENT-RESPONSE'}})
     let m
     if (path === '/' && method === 'GET') return new Response(renderUi({publicUrl}), {headers: {'content-type': 'text/html; charset=utf-8'}})
+    if (path === '/deck' && method === 'GET') return new Response(renderDeck({publicUrl}), {headers: {'content-type': 'text/html; charset=utf-8'}})
     if (path === '/.well-known/agent-card.json' || path === '/.well-known/agent.json') return new Response(api.agentCard(), {headers: {'content-type': 'application/json', 'access-control-allow-origin': '*'}})
     if (path === '/mcp') return handleMcp(request, api)
     if (path === '/health') return json({ok: true})

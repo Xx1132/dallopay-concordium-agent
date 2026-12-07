@@ -23,14 +23,14 @@ code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:860px){.grid2{grid-template-columns:1fr}}
 a{color:var(--accent)}.status span{margin-right:14px}.step{border-left:3px solid var(--line);padding:6px 10px;margin:8px 0}.step.done{border-color:var(--ok)}.step.fail{border-color:var(--bad)}
 </style></head><body>
-<header><h1>DalloPay Trusted Payment Agent<small>Concordium Testnet · x402 V1 sponsored payments · CIS-8004 + CIS-8 · Concordium ID · on-chain audit trail</small></h1>
+<header><h1>DalloPay Trusted Payment Agent<small>Concordium Testnet · x402 V1 sponsored payments · CIS-8004 + CIS-8 · Concordium ID · on-chain audit trail · <a href="/deck">pitch deck</a></small></h1>
 <div class="status muted" id="status">Loading live status…</div></header>
 <main>
 <section><h2><span class="num">1</span>Merchant identity: CIS-8004 badge &amp; CIS-8 cross-chain owner</h2>
 <p class="lead">Resolved live through Concordium's hosted Agent Registry MCP. The agent card is fetched and re-hashed here; DalloPay's Base and Solana payout keys are checked with CIS-8 <code>owner_of_key</code>.</p>
 <div class="row"><input id="badge" size="28" value="JyP9YR7FtcBfA9LCHLQHU"><button onclick="verifyBadge()">Verify badge</button></div>
 <div id="badgeOut"></div>
-<div class="row"><select id="xchain"><option value="base">Base (secp256k1 uncompressed)</option><option value="solana">Solana (ed25519)</option></select><input id="xkey" size="60" placeholder="external public key hex"><button class="ghost" onclick="checkKey()">owner_of_key</button></div>
+<div class="row"><select id="xchain" onchange="fillKey(true)"><option value="base">Base (secp256k1 uncompressed)</option><option value="solana">Solana (ed25519)</option></select><input id="xkey" size="60" placeholder="external public key hex"><button class="ghost" onclick="checkKey()">owner_of_key</button></div>
 <div id="keyOut"></div></section>
 
 <section><h2><span class="num">2</span>Pre-flight Guard: blocked before any transaction exists</h2>
@@ -68,8 +68,8 @@ const pre=o=>'<pre>'+esc(typeof o==='string'?o:JSON.stringify(o,null,2))+'</pre>
 const b64=s=>JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s),c=>c.charCodeAt(0))));
 async function api(path,opt={}){const r=await fetch(path,{...opt,headers:{'content-type':'application/json',...(opt.headers||{})}});let body;try{body=await r.json()}catch{body=null}return{status:r.status,body,headers:r.headers}}
 async function busy(btn,fn){btn&&(btn.disabled=true);try{await fn()}catch(e){alert(e.message)}finally{btn&&(btn.disabled=false)}}
-let STATUS=null,LAST=null;
-async function loadStatus(){const {body:s}=await api('/api/status');STATUS=s;$('status').innerHTML='<span>'+(s.node?'<span class=ok>●</span> testnet genesis '+short(s.node.genesis)+' · finalized '+short(s.node.lastFinalizedBlock):'<span class=warn>●</span> node: '+esc(s.nodeError))+'</span><span>fee payer '+acct(s.facilitator?.feePayer)+'</span><span>audit #'+s.audit.seq+'</span><span>last anchor '+tx(s.lastAnchor?.txHash)+'</span>'}
+let STATUS=null,LAST=null;function fillKey(force){const k=STATUS?.settlementKeys?.[$('xchain').value];if(k&&(force||!$('xkey').value))$('xkey').value=k}
+async function loadStatus(){const {body:s}=await api('/api/status');STATUS=s;fillKey(false);$('status').innerHTML='<span>'+(s.node?'<span class=ok>●</span> testnet genesis '+short(s.node.genesis)+' · finalized '+short(s.node.lastFinalizedBlock):'<span class=warn>●</span> node: '+esc(s.nodeError))+'</span><span>fee payer '+acct(s.facilitator?.feePayer)+'</span><span>audit #'+s.audit.seq+'</span><span>last anchor '+tx(s.lastAnchor?.txHash)+'</span>'}
 async function verifyBadge(){busy(event?.target,async()=>{const {status,body:b}=await api('/api/badge/'+encodeURIComponent($('badge').value.trim()));if(status!==200){$('badgeOut').innerHTML=pre(b);return}
 const c=b.checks;$('badgeOut').innerHTML='<table><tr><th>Check</th><th>Result</th></tr>'+Object.entries(c).map(([k,v])=>'<tr><td>'+k+'</td><td>'+mark(v)+'</td></tr>').join('')+
 '<tr><td>owner</td><td>'+acct(b.owner)+'</td></tr><tr><td>agent wallet</td><td>'+acct(b.agentWallet)+'</td></tr><tr><td>card</td><td><a target=_blank href="'+esc(b.agentUri)+'">'+esc(b.agentUri)+'</a><br>sha256 '+short(b.card?.sha256)+' · on-chain '+short(b.metadataHash)+'</td></tr>'+

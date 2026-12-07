@@ -293,3 +293,16 @@ test('the deployed agent card still hashes to what badge #1776 anchors on chain'
   const hash = Buffer.from(await crypto.subtle.digest('SHA-256', bytes)).toString('hex')
   assert.equal(hash, ANCHORED_CARD.sha256, 'card.js changed: re-anchor with setAgentURI before deploying')
 })
+
+test('judge pages: /deck has six slides with explorer links; MCP payment requirements carry the resource URL', async () => {
+  const t = testApp()
+  const deck = await t.call('/deck')
+  assert.equal(deck.status, 200)
+  const html = await deck.text()
+  assert.equal((html.match(/<section class="slide"/g) ?? []).length, 6)
+  for (const m of html.matchAll(/ccdexplorer\.io\/testnet\/transaction\/([0-9a-f]+)/g)) assert.equal(m[1].length, 64)
+  const inv = await newInvoice(t)
+  const r = await t.app.api.x402(inv.id, null, '')
+  assert.equal((await r.json()).resource.url, `https://agent.test/x402/invoices/${inv.id}`)
+  t.close()
+})
