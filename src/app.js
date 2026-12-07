@@ -1,0 +1,352 @@
+// The DalloPay Trusted Payment Agent as one fetch handler, shared by the Cloudflare Worker
+// (Durable Object) and the Node server. `api` holds the operations; HTTP routes and MCP tools
+// are thin wrappers around it.
+import { AccountAddress } from '@concordium/web-sdk'
+import { TESTNET, DALLOPAY, LIMITS, txUrl } from './config.js'
+import { HttpError, parseCcd, formatCcd, nowSeconds, toHex } from './util.js'
+import * as registry from './registry.js'
+import { preflight } from './guard.js'
+import { createAuditLog } from './audit.js'
+import { auditAnchorPayload, decodeAuditAnchor, registerData, verifyRegisteredData } from './anchor.js'
+import { createFacilitator, createPaymentPayload, headers as x402h, paymentRequired, requirementsFor, sameRequirements, pltInfo, listPlts } from './x402.js'
+import { renderUi } from './ui.js'
+import { agentCard } from './card.js'
+import { handleMcp } from './mcp-http.js'
+
+const json = (body, status = 200, extra = {}) => new Response(JSON.stringify(body, (k, v) => typeof v === 'bigint' ? v.toString() : v, 2), {
+  status, headers: {'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*',
+    'access-control-expose-headers': 'PAYMENT-REQUIRED, PAYMENT-RESPONSE', ...extra}})
+
+export function createApp({store, chain, sponsor, payer, publicUrl, settlementKeys = {}, reg = registry, zk = null, background = p => p.catch(() => {})}) {
+  const audit = createAuditLog(store, {agent: {badge: DALLOPAY.badge, agentId: DALLOPAY.agentId}})
+  const facilitator = sponsor ? createFacilitator({address: sponsor.address, signer: sponsor.signer, chain}) : null
+  const resolve = badge => reg.resolveBadge(badge)
+
+  const publicInvoice = (inv, base = publicUrl) => inv && {
+    ...inv, amountDisplay: inv.asset === 'CCD' ? formatCcd(inv.amount) + ' CCD' : `${inv.amount} (${inv.decimals} decimals) ${inv.asset}`,
+    x402Url: `${base}/x402/invoices/${inv.id}`, explorer: inv.txHash ? txUrl(inv.txHash) : null
+  }
+
+  async function crossChainFor(record) {
+    const out = []
+    for (const kind of ['base', 'solana']) {
+      if (settlementKeys[kind]) out.push({kind, ...(await reg.verifyCrossChainLink(record, kind, settlementKeys[kind]))})
+    }
+    return out
+  }
+
+  async function anchorNow(reason) {
+    if (!sponsor) throw new HttpError(503, 'anchoring_disabled', 'No agent signing key configured on this deployment')
+    const head = await audit.head()
+    const last = store.one('SELECT * FROM anchors ORDER BY id DESC LIMIT 1')
+    if (last && Number(last.audit_seq) === head.seq && last.status !== 'failed') return {...last, reused: true}
+    const data = auditAnchorPayload({seq: head.seq, head: head.head, merkle: head.merkle, agentId: DALLOPAY.agentId})
+    const created = nowSeconds()
+    const row = store.sql.all('INSERT INTO anchors(audit_seq,head,merkle,payload_hex,status,created) VALUES (?,?,?,?,?,?) RETURNING id', head.seq, head.head, head.merkle, toHex(data), 'submitting', created)[0]
+    try {
+      const {txHash} = await registerData({chain, sender: sponsor.address, signer: sponsor.signer, data})
+      store.sql.all('UPDATE anchors SET tx_hash=?, status=? WHERE id=?', txHash, 'submitted', row.id)
+      const fin = await chain.waitFinal(txHash, 90000)
+      store.sql.all('UPDATE anchors SET status=?, block=? WHERE id=?', fin.outcome === 'success' ? 'finalized' : 'failed', fin.block, row.id)
+      await audit.append('audit.anchored', {reason, anchoredSeq: head.seq, head: head.head, merkle: head.merkle, tx: txHash, block: fin.block})
+      return {id: Number(row.id), auditSeq: head.seq, head: head.head, merkle: head.merkle, txHash, block: fin.block, explorer: txUrl(txHash), payloadHex: toHex(data)}
+    } catch (error) {
+      chain.releaseNonce?.(sponsor.address)
+      store.sql.all('UPDATE anchors SET status=? WHERE id=? AND status!=?', 'failed', row.id, 'finalized')
+      throw error
+    }
+  }
+
+  const api = {
+    async status() {
+      let network = null, networkError = null
+      try { network = await chain.network() } catch (e) { networkError = e.message }
+      const head = await audit.head()
+      const anchor = store.one("SELECT * FROM anchors WHERE status='finalized' ORDER BY id DESC LIMIT 1")
+      return {
+        service: 'DalloPay Trusted Payment Agent', network: TESTNET.name, caip2: TESTNET.caip2, node: network, nodeError: networkError,
+        badge: DALLOPAY.badge, agentId: DALLOPAY.agentId, merchant: DALLOPAY.merchantAccount,
+        facilitator: sponsor ? {feePayer: sponsor.address} : null, demoPayer: payer?.address ?? null,
+        registries: {cis8004: TESTNET.cis8004.text, cis8: TESTNET.cis8.text, mcp: TESTNET.registryMcp, indexer: TESTNET.indexer},
+        audit: head, lastAnchor: anchor && {txHash: anchor.tx_hash, auditSeq: Number(anchor.audit_seq), explorer: txUrl(anchor.tx_hash)},
+        endpoints: {mcp: publicUrl + '/mcp', agentCard: publicUrl + '/.well-known/agent-card.json', x402: publicUrl + '/x402/invoices/{id}', facilitator: publicUrl + '/facilitator'}
+      }
+    },
+
+    async verifyMerchant(badge) {
+      const record = await resolve(badge)
+      const crossChain = badge === DALLOPAY.badge ? await crossChainFor(record) : []
+      return {...record, crossChain}
+    },
+
+    async crossChain({chain: kind, publicKey, badge = DALLOPAY.badge}) {
+      const record = await resolve(badge)
+      return reg.verifyCrossChainLink(record, kind, publicKey)
+    },
+
+    async createInvoice({badge = DALLOPAY.badge, amount, asset = 'CCD', description, payTo, zkSession}, {ip} = {}) {
+      if (ip && store.hit('inv:' + ip, 3600) > 30) throw new HttpError(429, 'rate_limited', 'Too many invoices from this address; try again later')
+      asset = String(asset || 'CCD')
+      let units, decimals
+      if (asset.toUpperCase() === 'CCD') { asset = 'CCD'; units = parseCcd(String(amount)); decimals = 6 }
+      else {
+        const info = await pltInfo(asset)
+        if (info.paused) throw new HttpError(400, 'token_paused', `PLT ${asset} is paused on chain`)
+        decimals = info.decimals
+        if (!/^[1-9]\d{0,30}$/.test(String(amount))) throw new HttpError(400, 'invalid_amount', 'PLT amounts are integers in the smallest token unit')
+        units = BigInt(amount)
+      }
+      const record = await resolve(badge)
+      const target = payTo ? AccountAddress.toBase58(AccountAddress.fromBase58(payTo)) : (record.agentWallet ?? record.owner)
+      const highValue = asset === 'CCD' && units >= LIMITS.highValueMicroCcd
+      const zkOk = highValue && zkSession ? store.one("SELECT 1 AS ok FROM zk_sessions WHERE id=? AND status='VERIFIED' AND expires>?", zkSession, nowSeconds()) : null
+      const verdict = preflight({badgeRecord: record, payTo: target, phase: 'create', highValue, zkVerified: !!zkOk})
+      if (!verdict.ok) {
+        const entry = await audit.append('guard.blocked', {phase: 'create', badge, payTo: target, amount: units.toString(), asset, code: verdict.code, failed: verdict.checks.filter(c => !c.pass).map(c => c.id)})
+        throw new HttpError(verdict.status, verdict.code, verdict.reason, {checks: verdict.checks, audit: entry.seq})
+      }
+      const now = nowSeconds()
+      const inv = store.insertInvoice({id: 'DP-' + crypto.randomUUID(), badge, tokenId: record.tokenId, payTo: target, amount: units.toString(), asset, decimals,
+        description: description ? String(description).slice(0, 140) : null, created: now, expires: now + LIMITS.invoiceTtlSeconds, zkSession: zkOk ? zkSession : null})
+      const entry = await audit.append('invoice.created', {invoice: inv.id, badge, payTo: target, amount: inv.amount, asset, expires: inv.expires, highValue, zkSession: inv.zkSession})
+      return {invoice: publicInvoice(inv), guard: verdict, audit: entry.seq}
+    },
+
+    getInvoice(id) {
+      const inv = store.invoice(id)
+      if (!inv) throw new HttpError(404, 'unknown_invoice', 'Unknown invoice')
+      return publicInvoice(inv)
+    },
+    listInvoices: () => store.recentInvoices(25).map(i => publicInvoice(i)),
+
+    /** The resource-server half of x402. Returns a Response. */
+    async x402(id, paymentHeader, resourceUrl) {
+      const inv = store.invoice(id)
+      if (!inv) return json({error: 'unknown_invoice'}, 404)
+      if (inv.status === 'PAID') {
+        return json({status: 'PAID', receipt: publicInvoice(inv)}, 200, {'PAYMENT-RESPONSE': x402h.encodePaymentResponseHeader({success: true, transaction: inv.txHash, network: TESTNET.caip2, payer: inv.payer})})
+      }
+      if (!facilitator) return json({error: 'facilitator_unavailable', message: 'No sponsor key configured on this deployment'}, 503)
+      const record = await resolve(inv.badge)
+      const verdict = preflight({badgeRecord: record, invoice: inv, payTo: inv.payTo, phase: paymentHeader ? 'settle' : 'challenge',
+        highValue: inv.asset === 'CCD' && BigInt(inv.amount) >= LIMITS.highValueMicroCcd, zkVerified: !!inv.zkSession})
+      if (!verdict.ok) {
+        const entry = await audit.append('guard.blocked', {phase: paymentHeader ? 'settle' : 'challenge', invoice: id, code: verdict.code, failed: verdict.checks.filter(c => !c.pass).map(c => c.id)})
+        return json({error: verdict.code, message: verdict.reason, checks: verdict.checks, audit: entry.seq}, verdict.status)
+      }
+      const required = paymentRequired(inv, facilitator.feePayer, resourceUrl)
+      if (!paymentHeader) {
+        return json({...required, guard: verdict.checks}, 402, {'PAYMENT-REQUIRED': x402h.encodePaymentRequiredHeader(required)})
+      }
+      let payload
+      try { payload = x402h.decodePaymentSignatureHeader(paymentHeader) } catch (e) { return json({error: 'invalid_payment_signature_header', message: e.message}, 400) }
+      const requirements = required.accepts[0]
+      if (!sameRequirements(payload.accepted, requirements)) {
+        await audit.append('payment.rejected', {invoice: id, reason: 'requirements_mismatch'})
+        return json({...required, error: 'requirements_mismatch'}, 402, {'PAYMENT-REQUIRED': x402h.encodePaymentRequiredHeader({...required, error: 'requirements_mismatch'})})
+      }
+      const result = await api.facilitate(inv, payload, requirements)
+      if (!result.ok) return json({...required, error: result.error, message: result.message, transaction: result.transaction ?? null}, result.status,
+        result.status === 402 ? {'PAYMENT-REQUIRED': x402h.encodePaymentRequiredHeader({...required, error: result.error})} : {})
+      const response = {success: true, transaction: result.receipt.txHash, network: TESTNET.caip2, payer: result.receipt.payer}
+      return json({status: 'PAID', receipt: result.receipt, settlement: result.settlement}, 200, {'PAYMENT-RESPONSE': x402h.encodePaymentResponseHeader(response)})
+    },
+
+    /** Facilitator verify + settle for one of our invoices, with an independent on-chain cross-check. */
+    async facilitate(inv, payload, requirements) {
+      const verification = await facilitator.verify(payload, requirements)
+      if (!verification.isValid) {
+        await audit.append('payment.rejected', {invoice: inv.id, reason: verification.invalidReason, payer: verification.payer || null})
+        return {ok: false, status: 402, error: verification.invalidReason}
+      }
+      await audit.append('payment.verified', {invoice: inv.id, payer: verification.payer, sponsor: facilitator.feePayer})
+      if (!store.lockInvoice(inv.id)) return {ok: false, status: 409, error: 'invoice_not_open'}
+      const settlement = await facilitator.settle(payload, requirements)
+      if (!settlement.success) {
+        if (settlement.transaction) {
+          await audit.append('payment.pending_review', {invoice: inv.id, tx: settlement.transaction, reason: settlement.errorReason})
+          return {ok: false, status: 502, error: settlement.errorReason, transaction: settlement.transaction}
+        }
+        store.unlockInvoice(inv.id)
+        await audit.append('payment.failed', {invoice: inv.id, reason: settlement.errorReason})
+        return {ok: false, status: 402, error: settlement.errorReason}
+      }
+      // Independent cross-check through the wallet-proxy, not the path that submitted it.
+      const s = await chain.status(settlement.transaction)
+      const isCcd = inv.asset === 'CCD'
+      const consistent = s.status === 'finalized' && s.outcome === 'success' && s.sender === settlement.payer &&
+        (!isCcd || (s.to === inv.payTo && String(s.amount) === inv.amount))
+      if (!consistent) {
+        await audit.append('payment.pending_review', {invoice: inv.id, tx: settlement.transaction, reason: 'cross_check_mismatch'})
+        return {ok: false, status: 502, error: 'cross_check_mismatch', transaction: settlement.transaction}
+      }
+      const block = s.blockHashes?.[0] ?? null
+      store.finishInvoice(inv.id, {payer: settlement.payer, txHash: settlement.transaction, block, settled: nowSeconds()})
+      const entry = await audit.append('payment.settled', {invoice: inv.id, tx: settlement.transaction, block, payer: settlement.payer, payTo: inv.payTo,
+        amount: inv.amount, asset: inv.asset, sponsor: facilitator.feePayer, sponsorFeeMicroCcd: s.cost ?? null, payerFeeMicroCcd: '0'})
+      background(anchorNow('payment.settled').catch(() => {}))
+      return {ok: true, receipt: {...publicInvoice(store.invoice(inv.id)), sponsor: facilitator.feePayer, sponsorFeeMicroCcd: s.cost ?? null, payerFeeMicroCcd: '0', audit: entry.seq},
+        settlement: {...settlement, crossCheck: {source: TESTNET.walletProxy, status: s.status, outcome: s.outcome, to: s.to ?? null, amount: s.amount ?? null}}}
+    },
+
+    /** Demo-only payer agent: signs as sender for an invoice of this service, within strict limits. */
+    async demoPayerSign(invoiceId, {ip} = {}) {
+      if (!payer || !facilitator) throw new HttpError(503, 'demo_payer_disabled', 'Demo payer is not configured on this deployment')
+      const inv = store.invoice(invoiceId)
+      if (!inv) throw new HttpError(404, 'unknown_invoice', 'Unknown invoice')
+      if (inv.asset !== 'CCD' || BigInt(inv.amount) > LIMITS.demoMaxMicroCcd) throw new HttpError(400, 'demo_limit', `The demo payer pays native CCD invoices up to ${formatCcd(LIMITS.demoMaxMicroCcd)} CCD`)
+      if (inv.payTo === payer.address) throw new HttpError(400, 'self_payment', 'Demo payer cannot pay itself')
+      if (ip && store.hit('pay-ip:' + ip, 3600) > LIMITS.demoPaymentsPerIpPerHour) throw new HttpError(429, 'rate_limited', 'Demo payment limit reached for your address; try again within an hour')
+      if (store.hit('pay-day', 86400) > LIMITS.demoPaymentsPerDay) throw new HttpError(429, 'rate_limited', 'Daily demo payment budget reached')
+      const requirements = requirementsFor(inv, facilitator.feePayer)
+      const payload = await createPaymentPayload(requirements, {chain, sender: payer.address, signer: payer.signer,
+        resource: {url: `${publicUrl}/x402/invoices/${inv.id}`, mimeType: 'application/json'}})
+      return {paymentSignature: x402h.encodePaymentSignatureHeader(payload), payload, sender: payer.address, sponsor: facilitator.feePayer}
+    },
+
+    async revokedBadge() {
+      const r = await reg.indexer('/agents?status=Revoked&limit=1')
+      const agent = r?.agents?.[0]
+      if (!agent) throw new HttpError(404, 'none', 'No revoked agent found on testnet')
+      return {badge: agent.token_address ?? reg.badgeOf(agent.token_id), tokenId: agent.token_id, status: agent.status}
+    },
+
+    async auditLog({after = 0, limit = 200} = {}) {
+      const entries = audit.entries(Number(after) || 0, Math.min(Number(limit) || 200, 1000))
+      const verification = await audit.verify()
+      const anchors = store.sql.all('SELECT * FROM anchors ORDER BY id DESC LIMIT 20').map(a => ({id: Number(a.id), auditSeq: Number(a.audit_seq), head: a.head, merkle: a.merkle,
+        txHash: a.tx_hash, status: a.status, block: a.block, payloadHex: a.payload_hex, explorer: a.tx_hash ? txUrl(a.tx_hash) : null}))
+      return {verification, head: await audit.head(), entries, anchors}
+    },
+    anchorNow: async ({ip} = {}) => {
+      if (store.hit('anchor', 300) > 2) throw new HttpError(429, 'rate_limited', 'Anchoring is limited to twice per 5 minutes')
+      return anchorNow('manual')
+    },
+
+    /** Check an anchor three ways: on-chain bytes, decoded head/root, and a recomputation from the log. */
+    async verifyAnchor(txHash) {
+      if (!/^[0-9a-f]{64}$/i.test(txHash)) throw new HttpError(400, 'invalid_hash', 'Expected a transaction hash')
+      const row = store.one('SELECT * FROM anchors WHERE tx_hash=?', txHash.toLowerCase())
+      const status = await chain.status(txHash)
+      const onChainHex = status.registeredData
+      if (!onChainHex) return {txHash, onChain: false, status: status.status}
+      const decoded = decodeAuditAnchor(onChainHex)
+      const prefix = audit.entries(0, decoded.seq)
+      const recomputed = await audit.verify(prefix)
+      return {
+        txHash, explorer: txUrl(txHash), finalized: status.status === 'finalized', sender: status.sender, block: status.blockHashes?.[0],
+        anchored: decoded, recomputed: {head: recomputed.head, merkle: recomputed.merkle, entries: prefix.length, chainValid: recomputed.valid},
+        matches: recomputed.valid && recomputed.head === decoded.head && recomputed.merkle === decoded.merkle && prefix.length === decoded.seq,
+        storedRow: row ? {auditSeq: Number(row.audit_seq), payloadHex: row.payload_hex} : null
+      }
+    },
+
+    async tx(hash) {
+      if (!/^[0-9a-f]{64}$/i.test(hash)) throw new HttpError(400, 'invalid_hash', 'Expected a transaction hash')
+      return {...(await chain.status(hash)), explorer: txUrl(hash)}
+    },
+
+    plts: () => listPlts(),
+    plt: id => pltInfo(id),
+
+    // ---- Concordium ID / Verify & Access -------------------------------------------------------
+    async zkRequest({purpose = 'merchant-settlement'}, {ip} = {}) {
+      if (!zk) throw new HttpError(503, 'zk_unavailable', 'Verify & Access module not loaded')
+      if (!sponsor) throw new HttpError(503, 'zk_unavailable', 'No verifier account configured to anchor requests')
+      if (ip && store.hit('zk:' + ip, 3600) > 5) throw new HttpError(429, 'rate_limited', 'Too many verification requests')
+      const draft = zk.buildRequestDraft({purpose, resource: publicUrl})
+      const {txHash} = await registerData({chain, sender: sponsor.address, signer: sponsor.signer, data: draft.anchor})
+      const fin = await chain.waitFinal(txHash, 90000)
+      const request = zk.finishRequest(draft, txHash)
+      const now = nowSeconds()
+      store.sql.all('INSERT INTO zk_sessions(id,purpose,request,request_anchor_tx,created,expires,status) VALUES (?,?,?,?,?,?,?)',
+        draft.sessionId, purpose, JSON.stringify(request.toJSON()), txHash, now, now + 1800, 'PENDING')
+      await audit.append('zk.requested', {session: draft.sessionId, purpose, requestAnchorTx: txHash, anchorHash: draft.anchorHash, statements: ['dob range: age >= 18']})
+      return {sessionId: draft.sessionId, purpose, request: request.toJSON(), requestAnchorTx: txHash, block: fin.block, explorer: txUrl(txHash)}
+    },
+    async zkVerify({sessionId, presentation}) {
+      if (!zk) throw new HttpError(503, 'zk_unavailable', 'Verify & Access module not loaded')
+      const row = store.one('SELECT * FROM zk_sessions WHERE id=?', sessionId)
+      if (!row) throw new HttpError(404, 'unknown_session', 'Unknown verification session')
+      if (row.status !== 'PENDING' || Number(row.expires) < nowSeconds()) throw new HttpError(409, 'session_closed', 'Session is not pending')
+      const result = await zk.verifyPresentation({requestJson: JSON.parse(row.request), presentationJson: presentation, sessionId, grpc: chain.grpc()})
+      if (!result.verified) {
+        store.sql.all("UPDATE zk_sessions SET status='FAILED', result=? WHERE id=?", result.reason, sessionId)
+        await audit.append('zk.failed', {session: sessionId, reason: result.reason})
+        throw new HttpError(403, 'zk_proof_invalid', result.reason)
+      }
+      const {txHash} = await registerData({chain, sender: sponsor.address, signer: sponsor.signer, data: result.anchor})
+      store.sql.all("UPDATE zk_sessions SET status='VERIFIED', result=?, audit_anchor_tx=? WHERE id=?", result.anchorHash, txHash, sessionId)
+      await audit.append('zk.verified', {session: sessionId, purpose: row.purpose, auditRecordHash: result.anchorHash, auditAnchorTx: txHash, personalData: 'none stored'})
+      return {sessionId, verified: true, auditRecordHash: result.anchorHash, auditAnchorTx: txHash, explorer: txUrl(txHash)}
+    },
+    zkSession(id) {
+      const row = store.one('SELECT id,purpose,request_anchor_tx,created,expires,status,result,audit_anchor_tx FROM zk_sessions WHERE id=?', id)
+      if (!row) throw new HttpError(404, 'unknown_session', 'Unknown verification session')
+      return {...row, requestExplorer: row.request_anchor_tx && txUrl(row.request_anchor_tx), auditExplorer: row.audit_anchor_tx && txUrl(row.audit_anchor_tx)}
+    },
+    agentCard: () => agentCard(publicUrl)
+  }
+
+  async function body(request) {
+    try { return await request.json() } catch { throw new HttpError(400, 'invalid_json', 'Expected a JSON body') }
+  }
+
+  async function route(request) {
+    const url = new URL(request.url)
+    const path = url.pathname.replace(/\/+$/, '') || '/'
+    const method = request.method
+    const ip = request.headers.get('cf-connecting-ip') ?? request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null
+    if (method === 'OPTIONS') return new Response(null, {status: 204, headers: {'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS',
+      'access-control-allow-headers': 'content-type, PAYMENT-SIGNATURE, mcp-protocol-version, mcp-session-id, accept', 'access-control-expose-headers': 'PAYMENT-REQUIRED, PAYMENT-RESPONSE'}})
+    let m
+    if (path === '/' && method === 'GET') return new Response(renderUi({publicUrl}), {headers: {'content-type': 'text/html; charset=utf-8'}})
+    if (path === '/.well-known/agent-card.json' || path === '/.well-known/agent.json') return new Response(api.agentCard(), {headers: {'content-type': 'application/json', 'access-control-allow-origin': '*'}})
+    if (path === '/mcp') return handleMcp(request, api)
+    if (path === '/health') return json({ok: true})
+    if (path === '/api/status') return json(await api.status())
+    if ((m = path.match(/^\/api\/badge\/([A-Za-z0-9]{10,60})$/))) return json(await api.verifyMerchant(m[1]))
+    if (path === '/api/cis8') return json(await api.crossChain({chain: url.searchParams.get('chain'), publicKey: url.searchParams.get('key'), badge: url.searchParams.get('badge') ?? DALLOPAY.badge}))
+    if (path === '/api/invoices' && method === 'POST') return json(await api.createInvoice(await body(request), {ip}), 201)
+    if (path === '/api/invoices' && method === 'GET') return json(api.listInvoices())
+    if ((m = path.match(/^\/api\/invoices\/(DP-[0-9a-f-]{36})$/))) return json(api.getInvoice(m[1]))
+    if ((m = path.match(/^\/x402\/invoices\/(DP-[0-9a-f-]{36})$/)) && method === 'GET') return api.x402(m[1], request.headers.get('PAYMENT-SIGNATURE'), `${publicUrl}/x402/invoices/${m[1]}`)
+    if (path === '/facilitator/supported') return json(facilitator ? facilitator.supported() : {kinds: []})
+    if ((path === '/facilitator/verify' || path === '/facilitator/settle') && method === 'POST') {
+      if (!facilitator) return json({error: 'facilitator_unavailable'}, 503)
+      const {paymentPayload, paymentRequirements} = await body(request)
+      const inv = store.invoice(paymentRequirements?.extra?.invoiceId)
+      // This facilitator sponsors DalloPay invoices only: requirements must be the ones we issued.
+      if (!inv || !sameRequirements(paymentRequirements, requirementsFor(inv, facilitator.feePayer))) return json({isValid: false, success: false, invalidReason: 'unknown_invoice_requirements'}, 400)
+      if (path.endsWith('verify')) return json(await facilitator.verify(paymentPayload, paymentRequirements))
+      const record = await resolve(inv.badge)
+      const verdict = preflight({badgeRecord: record, invoice: inv, payTo: inv.payTo, phase: 'settle'})
+      if (!verdict.ok) return json({success: false, errorReason: verdict.code, checks: verdict.checks}, verdict.status)
+      const r = await api.facilitate(inv, paymentPayload, paymentRequirements)
+      return json(r.ok ? {success: true, transaction: r.receipt.txHash, network: TESTNET.caip2, payer: r.receipt.payer} : {success: false, errorReason: r.error, transaction: r.transaction ?? ''}, r.ok ? 200 : r.status)
+    }
+    if (path === '/api/demo/payer/sign' && method === 'POST') return json(await api.demoPayerSign((await body(request)).invoiceId, {ip}))
+    if (path === '/api/demo/revoked-badge') return json(await api.revokedBadge())
+    if (path === '/api/audit' && method === 'GET') return json(await api.auditLog({after: url.searchParams.get('after'), limit: url.searchParams.get('limit')}))
+    if (path === '/api/audit/anchor' && method === 'POST') return json(await api.anchorNow({ip}))
+    if ((m = path.match(/^\/api\/audit\/anchors\/([0-9a-f]{64})$/i))) return json(await api.verifyAnchor(m[1]))
+    if ((m = path.match(/^\/api\/tx\/([0-9a-f]{64})$/i))) return json(await api.tx(m[1]))
+    if (path === '/api/plt') return json(await api.plts())
+    if ((m = path.match(/^\/api\/plt\/([A-Za-z0-9.%-]{1,128})$/))) return json(await api.plt(decodeURIComponent(m[1])))
+    if (path === '/api/zk/request' && method === 'POST') return json(await api.zkRequest(await body(request), {ip}), 201)
+    if (path === '/api/zk/verify' && method === 'POST') return json(await api.zkVerify(await body(request)))
+    if ((m = path.match(/^\/api\/zk\/([0-9a-f]{32})$/))) return json(api.zkSession(m[1]))
+    return json({error: 'not_found'}, 404)
+  }
+
+  return {
+    api, audit, facilitator,
+    async fetch(request) {
+      try { return await route(request) }
+      catch (error) {
+        if (error instanceof HttpError) return json({error: error.code, message: error.message, ...error.details}, error.status)
+        return json({error: 'internal_error', message: error.message}, error.status && error.status >= 400 && error.status < 600 ? 502 : 500)
+      }
+    }
+  }
+}

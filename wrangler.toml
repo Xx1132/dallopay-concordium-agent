@@ -1,0 +1,22 @@
+name = "dallopay-concordium-agent"
+main = "src/worker.js"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+[assets]
+directory = "./public/static"
+binding = "ASSETS"
+
+[[durable_objects.bindings]]
+name = "AGENT"
+class_name = "DalloPayAgent"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["DalloPayAgent"]
+
+[vars]
+PUBLIC_URL = "https://dallopay-concordium-agent.workers.dev"
+SETTLEMENT_BASE_PUB = ""
+SETTLEMENT_SOLANA_PUB = ""
+# Secrets (wrangler secret put): SPONSOR_KEY, PAYER_KEY — Concordium Wallet export JSON, testnet only.

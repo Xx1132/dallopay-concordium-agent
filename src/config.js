@@ -1,0 +1,36 @@
+// Network constants for Concordium Testnet. Every value here is checked against a live
+// service at runtime (genesis via the node, contracts via the hosted registry MCP).
+export const TESTNET = Object.freeze({
+  name: 'testnet',
+  genesis: '4221332d34e1694168c2a0c0b3fd0f273809612cb13d000d5c2e00e85f50f796',
+  caip2: 'ccd:4221332d34e1694168c2a0c0b3fd0f27',
+  cis8004: {index: 12802n, subindex: 0n, text: '12802,0'},
+  cis8: {index: 12801n, subindex: 0n, text: '12801,0'},
+  grpcWeb: {url: 'https://grpc.testnet.concordium.com', port: 20000},
+  grpc: {host: 'grpc.testnet.concordium.com', port: 20000},
+  walletProxy: 'https://wallet-proxy.testnet.concordium.com',
+  registryMcp: 'https://agent-registry-mcp.concordium.com/mcp',
+  registryRest: 'https://agent-registry-mcp.concordium.com/v1',
+  indexer: 'https://agent-registry-indexer.concordium.com',
+  explorer: 'https://ccdexplorer.io/testnet'
+})
+
+// DalloPay's registered merchant agent (#1776, registered and re-anchored on December 5, 2026).
+export const DALLOPAY = Object.freeze({
+  badge: 'JyP9YR7FtcBfA9LCHLQHU',
+  agentId: 1776,
+  merchantAccount: '3adrt6QKPAHWjBE3f4GJMLmnUDyjssh5HtsXDde8Vy5Wi5xxPe',
+  website: 'https://dallopay.com'
+})
+
+export const LIMITS = Object.freeze({
+  invoiceTtlSeconds: 900,          // an invoice can be paid for 15 minutes
+  x402TimeoutSeconds: 300,         // maxTimeoutSeconds in PaymentRequirements (<= 600 facilitator cap)
+  highValueMicroCcd: 100_000_000n, // invoices at or above 100 CCD need a Concordium ID (ZK) check
+  demoMaxMicroCcd: 50_000n,        // the public demo button pays at most 0.05 test CCD
+  demoPaymentsPerDay: 40,
+  demoPaymentsPerIpPerHour: 4
+})
+
+export const txUrl = hash => `${TESTNET.explorer}/transaction/${hash}`
+export const accountUrl = address => `${TESTNET.explorer}/account/${address}`
