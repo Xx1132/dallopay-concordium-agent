@@ -8,7 +8,8 @@ export const DEFAULT_MANDATE = Object.freeze({
   assets: Object.freeze({CCD: 50_000n, EUDemo: 1_000_000n}), // per purchase, smallest unit (0.05 CCD, 1 EUDemo)
   dailyMicroCcd: 200_000n,                                    // 0.2 CCD per day across purchases
   maxTimeoutSeconds: 600,
-  requireSponsor: true                                         // only fee-sponsored payments (payer fee 0)
+  requireSponsor: true,                                        // only fee-sponsored payments (payer fee 0)
+  requireSellerBadge: false                                    // when true, the payee must hold a verified CIS-8004 badge
 })
 
 /**
@@ -16,7 +17,7 @@ export const DEFAULT_MANDATE = Object.freeze({
  * @param ctx {sender, spentToday (bigint, smallest unit of the same asset), deny (Set of addresses), mandate}
  * @returns {ok, code, checks: [{id, pass, detail}]}
  */
-export function checkMandate(requirements, {sender, spentToday = 0n, deny = new Set(), mandate = DEFAULT_MANDATE} = {}) {
+export function checkMandate(requirements, {sender, spentToday = 0n, deny = new Set(), mandate = DEFAULT_MANDATE, seller = null} = {}) {
   const r = requirements ?? {}
   const asset = !r.asset || String(r.asset).toUpperCase() === 'CCD' ? 'CCD' : String(r.asset)
   const amount = /^\d+$/.test(String(r.amount ?? '')) ? BigInt(r.amount) : null
@@ -32,6 +33,7 @@ export function checkMandate(requirements, {sender, spentToday = 0n, deny = new 
     {id: 'sponsor_is_not_payer', pass: feePayer !== sender, detail: feePayer},
     {id: 'payee_is_not_payer', pass: !!r.payTo && r.payTo !== sender, detail: r.payTo},
     {id: 'payee_not_denied', pass: !deny.has(r.payTo), detail: r.payTo},
+    {id: 'seller_badge', pass: !mandate.requireSellerBadge || !!seller?.verified, detail: seller ? (seller.verified ? `#${seller.tokenId} ${seller.badge}` : seller.reason) : 'not checked'},
     {id: 'timeout_bounded', pass: Number(r.maxTimeoutSeconds) > 0 && Number(r.maxTimeoutSeconds) <= mandate.maxTimeoutSeconds, detail: r.maxTimeoutSeconds}
   ]
   const failed = checks.find(c => !c.pass)

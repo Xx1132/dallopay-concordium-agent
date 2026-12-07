@@ -82,6 +82,27 @@ export async function resolveBadge(badge, {tool = callRegistryTool, fetchCard = 
   }
 }
 
+/** Agents whose CIS-8004 owner is this account, from the registry indexer. */
+export async function agentsOwnedBy(owner, {query = indexer} = {}) {
+  const r = await query('/agents?owner=' + encodeURIComponent(owner) + '&limit=20')
+  return (r?.agents ?? []).filter(a => a.owner_account === owner).map(a => ({tokenId: a.token_id, status: a.status, badge: badgeOf(a.token_id)}))
+}
+
+/**
+ * The verified badge of an account, for agent-to-agent checks in either direction: the account must
+ * own an Active CIS-8004 agent (or be its agent wallet) whose card still hashes to the anchored value.
+ */
+export async function accountBadge(account, {owned = agentsOwnedBy, resolve = resolveBadge} = {}) {
+  try {
+    const active = (await owned(account)).filter(a => a.status === 'Active')
+    if (!active.length) return {verified: false, account, reason: 'no Active CIS-8004 badge owned by this account'}
+    const rec = await resolve(active[0].badge)
+    const holds = rec.owner === account || rec.agentWallet === account
+    return {verified: !!rec.verified && holds, account, badge: rec.badge, tokenId: rec.tokenId, status: rec.status,
+      cardHashMatches: !!rec.checks?.card_hash_matches, reason: rec.verified && holds ? null : 'badge checks failed'}
+  } catch (error) { return {verified: false, account, reason: 'registry lookup failed: ' + error.message} }
+}
+
 export async function fetchCardBytes(uri) {
   const url = new URL(uri)
   if (url.protocol !== 'https:') throw Error('Agent card must be served over HTTPS')

@@ -14,7 +14,7 @@ const code = (over, ctx = {}) => checkMandate(terms(over), {sender: SENDER, ...c
 test('mandate: an ordinary sponsored 0.01 CCD purchase passes every check', () => {
   const v = checkMandate(terms(), {sender: SENDER})
   assert.equal(v.ok, true)
-  assert.equal(v.checks.length, 10)
+  assert.equal(v.checks.length, 11)
 })
 
 test('mandate: each hostile or out-of-policy term is refused with its own code', () => {

@@ -11,7 +11,7 @@ import { auditAnchorPayload, decodeAuditAnchor, registerData, verifyRegisteredDa
 import { createFacilitator, createPaymentPayload, headers as x402h, paymentRequired, requirementsFor, sameRequirements, pltInfo, listPlts, pltTransferFromNode } from './x402.js'
 import { renderUi } from './ui.js'
 import { renderDeck } from './deck.js'
-import { agentCard } from './card.js'
+import { agentCard, buyerCard } from './card.js'
 import { handleMcp } from './mcp-http.js'
 
 const json = (body, status = 200, extra = {}) => new Response(JSON.stringify(body, (k, v) => typeof v === 'bigint' ? v.toString() : v, 2), {
@@ -123,7 +123,7 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
       return reg.verifyCrossChainLink(record, kind, publicKey)
     },
 
-    async createInvoice({badge = DALLOPAY.badge, amount, asset = 'CCD', description, payTo, zkSession}, {ip} = {}) {
+    async createInvoice({badge = DALLOPAY.badge, amount, asset = 'CCD', description, payTo, zkSession, requireBuyerBadge = false}, {ip} = {}) {
       assertRunning()
       if (ip && store.hit('inv:' + ip, 3600) > 30) throw new HttpError(429, 'rate_limited', 'Too many invoices from this address; try again later')
       asset = String(asset || 'CCD')
@@ -147,7 +147,7 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
       }
       const now = nowSeconds()
       const inv = store.insertInvoice({id: 'DP-' + crypto.randomUUID(), badge, tokenId: record.tokenId, payTo: target, amount: units.toString(), asset, decimals,
-        description: description ? String(description).slice(0, 140) : null, created: now, expires: now + LIMITS.invoiceTtlSeconds, zkSession: zkOk ? zkSession : null})
+        description: description ? String(description).slice(0, 140) : null, created: now, expires: now + LIMITS.invoiceTtlSeconds, zkSession: zkOk ? zkSession : null, buyerBadgeRequired: requireBuyerBadge === true})
       const entry = await audit.append('invoice.created', {invoice: inv.id, badge, payTo: target, amount: inv.amount, asset, expires: inv.expires, highValue, zkSession: inv.zkSession})
       return {invoice: publicInvoice(inv), guard: verdict, audit: entry.seq}
     },
@@ -247,7 +247,13 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
         await audit.append('payment.rejected', {invoice: inv.id, reason: verification.invalidReason, payer: verification.payer || null})
         return {ok: false, status: 402, error: verification.invalidReason}
       }
-      await audit.append('payment.verified', {invoice: inv.id, payer: verification.payer, sponsor: facilitator.feePayer})
+      // Agent-to-agent: the seller checks the buyer's CIS-8004 badge too, before anything is submitted.
+      const buyer = await registry.accountBadge(verification.payer, {resolve, owned: reg.agentsOwnedBy ?? (async () => [])})
+      if (inv.buyerBadgeRequired && !buyer.verified) {
+        await audit.append('guard.blocked', {phase: 'settle', invoice: inv.id, code: 'guard_buyer_badge', payer: verification.payer, reason: buyer.reason})
+        return {ok: false, status: 403, error: 'guard_buyer_badge', message: 'This invoice accepts payment only from an agent with a verified CIS-8004 badge: ' + buyer.reason}
+      }
+      await audit.append('payment.verified', {invoice: inv.id, payer: verification.payer, sponsor: facilitator.feePayer, buyerBadge: buyer.badge ?? null, buyerVerified: buyer.verified})
       if (!store.lockInvoice(inv.id)) return {ok: false, status: 409, error: 'invoice_not_open'}
       const settlement = await facilitator.settle(payload, requirements)
       if (!settlement.success) {
@@ -276,7 +282,7 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
       const entry = await audit.append('payment.settled', {invoice: inv.id, tx: settlement.transaction, block, payer: settlement.payer, payTo: inv.payTo,
         amount: inv.amount, asset: inv.asset, sponsor: facilitator.feePayer, sponsorFeeMicroCcd: s.sponsor?.cost ?? null, payerFeeMicroCcd: '0'})
       background(anchorNow('payment.settled').catch(() => {}))
-      return {ok: true, receipt: {...publicInvoice(store.invoice(inv.id)), sponsor: facilitator.feePayer, sponsorFeeMicroCcd: s.sponsor?.cost ?? null, payerFeeMicroCcd: '0', audit: entry.seq},
+      return {ok: true, receipt: {...publicInvoice(store.invoice(inv.id)), buyerAgent: buyer, sponsor: facilitator.feePayer, sponsorFeeMicroCcd: s.sponsor?.cost ?? null, payerFeeMicroCcd: '0', audit: entry.seq},
         settlement: {...settlement, crossCheck: {source: TESTNET.walletProxy, status: s.status, outcome: s.outcome, to: s.to ?? null, amount: s.amount ?? null, sponsor: s.sponsor ?? null}}}
     },
 
@@ -413,6 +419,7 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
     let m
     if (path === '/' && method === 'GET') return new Response(renderUi({publicUrl}), {headers: {'content-type': 'text/html; charset=utf-8'}})
     if (path === '/deck' && method === 'GET') return new Response(renderDeck({publicUrl}), {headers: {'content-type': 'text/html; charset=utf-8'}})
+    if (path === '/.well-known/buyer-agent-card.json') return new Response(buyerCard(publicUrl), {headers: {'content-type': 'application/json', 'access-control-allow-origin': '*'}})
     if (path === '/.well-known/agent-card.json' || path === '/.well-known/agent.json') return new Response(api.agentCard(), {headers: {'content-type': 'application/json', 'access-control-allow-origin': '*'}})
     if (path === '/mcp') return handleMcp(request, api)
     if (path === '/health') return json({ok: true})

@@ -8,7 +8,8 @@ import { ConcordiumGRPCNodeClient, credentials } from '@concordium/web-sdk/nodej
 import { payX402, pltInfo } from '../src/x402.js'
 import { createChain } from '../src/chain.js'
 import { loadAccount } from '../src/keys.js'
-import { checkMandate } from '../src/mandate.js'
+import { checkMandate, DEFAULT_MANDATE } from '../src/mandate.js'
+import { accountBadge } from '../src/registry.js'
 import { TESTNET, txUrl } from '../src/config.js'
 
 const [url, out] = process.argv.slice(2)
@@ -19,7 +20,9 @@ const steps = []
 const started = new Date().toISOString()
 const result = await payX402(url, {chain, sender: payer.address, signer: payer.signer, tokenDecimals: async id => (await pltInfo(id)).decimals}, {
   log: s => { steps.push(s); console.log(JSON.stringify(s)) },
-  mandate: req => checkMandate(req, {sender: payer.address})
+  // Agent-to-agent: look up the seller's CIS-8004 badge before signing; REQUIRE_SELLER_BADGE=1 makes it a hard rule.
+  mandate: async req => checkMandate(req, {sender: payer.address, seller: await accountBadge(req.payTo),
+    mandate: {...DEFAULT_MANDATE, requireSellerBadge: process.env.REQUIRE_SELLER_BADGE === '1'}})
 })
 const tx = result.paymentResponse?.transaction ?? result.body?.tx_hash ?? result.body?.payment?.transaction ?? null
 const record = {started, url, payer: payer.address, requirements: result.requirements, refusedBeforeSigning: !!result.refusedBeforeSigning,

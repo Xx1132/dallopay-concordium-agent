@@ -33,12 +33,14 @@ export function sqliteAdapter(db) {
 
 export function createStore(sql) {
   for (const statement of SCHEMA.split(';').map(s => s.trim()).filter(Boolean)) sql.all(statement)
+  // Added after the first deployment: existing Durable Object tables get the column here.
+  try { sql.all('ALTER TABLE invoices ADD COLUMN buyer_badge INTEGER NOT NULL DEFAULT 0') } catch {}
   const one = (q, ...p) => sql.all(q, ...p)[0] ?? null
   return {
     sql, one,
     insertInvoice(i) {
-      sql.all(`INSERT INTO invoices(id,badge,token_id,pay_to,amount,asset,decimals,description,created,expires,status,zk_session)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`, i.id, i.badge, i.tokenId, i.payTo, i.amount, i.asset, i.decimals, i.description ?? null, i.created, i.expires, 'OPEN', i.zkSession ?? null)
+      sql.all(`INSERT INTO invoices(id,badge,token_id,pay_to,amount,asset,decimals,description,created,expires,status,zk_session,buyer_badge)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`, i.id, i.badge, i.tokenId, i.payTo, i.amount, i.asset, i.decimals, i.description ?? null, i.created, i.expires, 'OPEN', i.zkSession ?? null, i.buyerBadgeRequired ? 1 : 0)
       return this.invoice(i.id)
     },
     invoice(id) {
@@ -46,7 +48,7 @@ export function createStore(sql) {
       return r && {
         id: r.id, badge: r.badge, tokenId: Number(r.token_id), payTo: r.pay_to, amount: r.amount, asset: r.asset,
         decimals: Number(r.decimals), description: r.description, created: Number(r.created), expires: Number(r.expires),
-        status: r.status, zkSession: r.zk_session, payer: r.payer, txHash: r.tx_hash, block: r.block, settled: r.settled && Number(r.settled)
+        status: r.status, zkSession: r.zk_session, buyerBadgeRequired: Number(r.buyer_badge ?? 0) === 1, payer: r.payer, txHash: r.tx_hash, block: r.block, settled: r.settled && Number(r.settled)
       }
     },
     recentInvoices(limit = 20) {

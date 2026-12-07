@@ -1,6 +1,7 @@
 // A2A Agent Card served at /.well-known/agent-card.json. The bytes are deterministic for a given
 // public URL, so the card's SHA-256 can be anchored in CIS-8004 with setAgentURI and re-checked.
-import { TESTNET, DALLOPAY } from './config.js'
+import { TESTNET, DALLOPAY, BUYER } from './config.js'
+import { badgeOf } from './registry.js'
 
 const chain = TESTNET.caip2
 
@@ -55,5 +56,43 @@ export function agentCardObject(publicUrl) {
     registrations: [{agentId: DALLOPAY.agentId, agentRegistry: `${chain}:12802.0`}]
   }
 }
+
+/** Card of DalloPay's buyer agent, served at /.well-known/buyer-agent-card.json and anchored by its own badge. */
+export function buyerCardObject(publicUrl, buyer = BUYER) {
+  const badge = buyer.agentId == null ? null : badgeOf(buyer.agentId)
+  return {
+    name: 'DalloPay Buyer Agent',
+    version: '1.0.0',
+    description: 'Pays x402 resources on Concordium as sender only (fee sponsored by the seller), within a spend mandate checked before signing, after looking up the seller’s CIS-8004 badge. Sellers can check this badge in return.',
+    url: publicUrl,
+    provider: {organization: 'DalloPay', url: DALLOPAY.website},
+    documentationUrl: 'https://github.com/Xx1132/dallopay-concordium-agent',
+    capabilities: {
+      streaming: false,
+      extensions: badge ? [{
+        uri: 'https://docs.concordium.com/a2a-extensions/concordium-badge/v1',
+        description: 'Verified by Concordium badge — on-chain agent identity in a CIS-8004 registry',
+        required: false,
+        params: {
+          tokenAddress: `${chain}/cis-2:${badge}`,
+          owner: {account: `${chain}:${buyer.account}`},
+          agentWallet: `${chain}:${buyer.account}`,
+          contracts: {cis8004: `${chain}:12802.0`, cis8: `${chain}:12801.0`},
+          verify: 'Resolve tokenAddress via CIS-8004 agent_of; confirm owner + status=Active + card SHA-256 == metadata_hash.',
+          verification: {service: 'Concordium Agent Registry', verifyUrl: `${TESTNET.registryRest}/badge-check/${badge}`, mcp: TESTNET.registryMcp,
+            docs: 'https://docs.concordium.com/en/mainnet/technical-reference/agent-registry/concordium-badge.html'}
+        }
+      }] : []
+    },
+    skills: [
+      {id: 'x402-buyer', name: 'x402 buyer', description: 'Pay a Concordium x402 resource within a spend mandate (network, asset, per-purchase and daily caps, sponsored fee only).', tags: ['payments', 'x402']},
+      {id: 'seller-check', name: 'Seller check', description: 'Look up the seller’s CIS-8004 badge before signing.', tags: ['identity', 'cis-8004']}
+    ],
+    defaultInputModes: ['application/json'],
+    defaultOutputModes: ['application/json'],
+    registrations: buyer.agentId == null ? [] : [{agentId: buyer.agentId, agentRegistry: `${chain}:12802.0`}]
+  }
+}
+export const buyerCard = publicUrl => JSON.stringify(buyerCardObject(publicUrl), null, 2) + '\n'
 
 export const agentCard = publicUrl => JSON.stringify(agentCardObject(publicUrl), null, 2) + '\n'

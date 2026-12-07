@@ -23,6 +23,13 @@ export const DALLOPAY = Object.freeze({
   website: 'https://dallopay.com'
 })
 
+// DalloPay's buyer agent (the demo payer B). Its own CIS-8004 badge lets sellers check it too.
+// agentId is null until the registration below is on chain; the card is served either way.
+export const BUYER = Object.freeze({
+  account: '4BMJMoLjEJYSQWx45176iYrGiRYqrGwnpsd4pJvo47jo8kpq7F',
+  agentId: null
+})
+
 export const LIMITS = Object.freeze({
   invoiceTtlSeconds: 900,          // an invoice can be paid for 15 minutes
   x402TimeoutSeconds: 300,         // maxTimeoutSeconds in PaymentRequirements (<= 600 facilitator cap)

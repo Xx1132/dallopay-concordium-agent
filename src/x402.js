@@ -25,7 +25,7 @@ export function requirementsFor(invoice, feePayer) {
     asset: invoice.asset,
     payTo: invoice.payTo,
     maxTimeoutSeconds: LIMITS.x402TimeoutSeconds,
-    extra: {feePayer, invoiceId: invoice.id, badge: invoice.badge, agentId: invoice.tokenId, decimals: invoice.decimals, merchant: 'DalloPay'}
+    extra: {feePayer, invoiceId: invoice.id, badge: invoice.badge, agentId: invoice.tokenId, decimals: invoice.decimals, merchant: 'DalloPay', buyerBadge: invoice.buyerBadgeRequired ? 'required' : 'optional'}
   }
 }
 
@@ -89,7 +89,7 @@ export async function payX402(url, wallet, {fetchImpl = fetch, log = () => {}, m
   if (!requirements) throw Error('No Concordium exact requirements offered')
   if (mandate) {
     // Payer-side guard: the seller's terms are checked against the spend mandate before anything is signed.
-    const verdict = mandate(requirements)
+    const verdict = await mandate(requirements)
     log({step: 'mandate', ok: verdict.ok, code: verdict.code, checks: verdict.checks})
     if (!verdict.ok) return {status: 0, refusedBeforeSigning: true, mandate: verdict, requirements, body: null, paymentResponse: null}
   }
