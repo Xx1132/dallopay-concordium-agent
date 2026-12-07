@@ -37,10 +37,11 @@ export function renderDeck({publicUrl}) {
       <div class="card"><h3>Human oversight (Art. 14)</h3><p>An operator kill switch stops invoices, signatures, settlement and fee sponsoring at once; halt, refusals and resume are in the anchored log.</p><p>${tx('ff074da90b9c22782cab573eafd775b6d44c1fac1473987c0583b27426ee7cda', 'kill-switch drill anchored')}</p></div></div>`},
     {kicker: '5 · Evidence', title: 'What a judge can re-check, not what we claim', body: `
       <div class="cols"><div class="card"><h3>In one agent</h3><ul class="checks">
-        <li>x402 v2 + V1 sponsored tx, in CCD <b>and a PLT</b> (EUDemo)</li><li>Guard before any transaction exists</li><li>CIS-8 cross-chain payout keys</li><li>ZK 18+ gate, proof verified on chain</li><li>Anchored, re-verifiable audit log</li><li>Buyer spend mandate before signing</li><li>Paid <b>another team's</b> x402 agent</li><li>Operator kill switch</li><li>43 tests incl. 10 attacks, CI + live smoke every 6 h</li></ul></div>
+        <li>x402 v2 + V1 sponsored tx, in CCD <b>and a PLT</b> (EUDemo)</li><li>Guard before any transaction exists</li><li>CIS-8 cross-chain payout keys</li><li>ZK 18+ gate, proof verified on chain</li><li>Anchored, re-verifiable audit log</li><li>Buyer spend mandate before signing</li><li>Paid <b>another team's</b> x402 agent</li><li>Operator kill switch</li><li>Anyone can pay from any wallet (memo)</li><li>46 tests incl. 10 attacks, CI + live smoke every 6 h</li></ul></div>
       <div class="card"><h3>Testnet transactions</h3><p class="txs">
         ${tx('3b068e1ed058d886f47f8f969fcb255a0a5a046dcba86faa3e40db93f3109f60', 'x402 payment, CCD')}<br>
         ${tx('08b72311a9924b4fd29237325f9a8f9352d9f61b075ae6fa81db48c9fa65f8c9', 'x402 payment, EUDemo')}<br>
+        ${tx('168b2c1438163896a35aa8893d0ff8db0472c1e6ad248ca0e910135b9817dcb9', 'paid from a wallet, invoice id as memo')}<br>
         ${tx('c6871ad06e7597d9e4e036bb235f35dd12c3709348037eae1947a83daca796e2', 'EUDemo allow list via EU-nationality proof')}<br>
         ${tx('f2d22e065033340af76d1aac98ea60f9b72d7b4f93c1546554f4aa82fddf0d7a', 'paid another team (PayOnce) over x402')}<br>
         ${tx('cdee138ad50867f58a91e0239d532e5512f56fba0b7ac045aab12cc73949f882', 'Verify &amp; Access request')}<br>
@@ -48,7 +49,7 @@ export function renderDeck({publicUrl}) {
         ${tx('bbbb787217f186649cbd6de6b207c504ab1d1a6e72a9da471d0c4e583e05a251', 'audit anchor')}<br>
         ${tx('d8f3adf3cb531c6a10d12abb36ba6af1e36597ca37a9e2ef6ae013dd7958a0ec', 'CIS-8 Base key')}<br>
         ${tx('d4ef4d3ee919e81fe22d76901602294452fc54488ea50bca84986fb6c3194bf0', 'badge card anchor')}</p>
-        <p class="muted">Limits, stated in the README: the demo accounts are three credentials of one Test IDP identity; no outside user has paid through this agent yet.</p></div></div>`},
+        <p class="muted">Anyone can pay an invoice from their own wallet on the live demo.</p></div></div>`},
     {kicker: '6 · Path to mainnet', title: 'From testnet to DalloPay production', body: `
       <ol class="road">
         <li><b>Network profile</b> mainnet genesis, CIS-8004 / CIS-8 addresses and hosted registry, pinned and checked at start</li>

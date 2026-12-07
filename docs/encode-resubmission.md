@@ -17,6 +17,7 @@ Deployed Worker:
 - Verify & Access request anchor: https://ccdexplorer.io/testnet/transaction/cdee138ad50867f58a91e0239d532e5512f56fba0b7ac045aab12cc73949f882
 - Verify & Access audit-record anchor: https://ccdexplorer.io/testnet/transaction/bf1c13ab6ea59ff367dcad0781eaef6fd5ef29b24c1094bacdfee28b595a4ec3
 - Verify & Access from the demo page's demo identity (proof built in the Worker): https://ccdexplorer.io/testnet/transaction/712e94e55e256258663ca409f4193f315cc0f802e7d08e1674854611d5166ff8
+- Payment from a wallet with the invoice id as memo, picked up by the demo page (screenshot 06): https://ccdexplorer.io/testnet/transaction/168b2c1438163896a35aa8893d0ff8db0472c1e6ad248ca0e910135b9817dcb9
 - PLT x402 payment from the demo page, 0.25 EUDemo: https://ccdexplorer.io/testnet/transaction/4901d7889d24d4c4aba7622634c7f9ac5f48f8e4fb732d309644c799ed8386c6
 - x402 payment from the demo page, 0.01 CCD (screenshot 01): https://ccdexplorer.io/testnet/transaction/0fab39e0e4c0f6db02fcd74a58a46b9b80411e965843bec23286036c292afbbe
 - Verify & Access from the demo page, request / audit record (screenshot 03): https://ccdexplorer.io/testnet/transaction/e0d7cc3e6f735cd24729c18f0c12be014849c18cb013705646f015cfab9c4ab7 · https://ccdexplorer.io/testnet/transaction/bf3527efc0e13bcddf43213d871ee82af365bba0955f2e56b110fd6cd9aa9f76
@@ -40,7 +41,7 @@ Agent #1776 registration and card anchor (December 5): https://ccdexplorer.io/te
 
 ## 3. Tests and implementation
 
-`npm test`: 43 tests, 43 pass (offline; real ed25519 signatures and the official `@x402/concordium`
+`npm test`: 46 tests, 46 pass (offline; real ed25519 signatures and the official `@x402/concordium`
 facilitator rules; only the network is replaced). They include an attack bench (tampered amount,
 swapped recipient, forged signature, self-payment, underpayment, PLT paid in CCD, foreign sponsor,
 expired invoice, raced double payment, reused signature), the buyer's spend mandate and the kill
@@ -85,7 +86,8 @@ in a Protocol-Level Token (EUDemo on testnet) through the same sponsored path. O
 DalloPay's agent checks a seller's x402 terms against a spend mandate (network, asset, per-purchase
 and daily caps, sponsored fee) before it signs, and it has paid another team's x402 agent this way.
 An operator kill switch stops every money-moving path at once, and the stop itself is in the
-anchored audit log. Judges can run all of it
+anchored audit log. Anyone can also pay an invoice from their own Concordium wallet: a transfer with
+the invoice id as memo is found on chain and checked before the invoice is marked paid. Judges can run all of it
 in the browser at the live demo; agents use the remote MCP endpoint or the A2A agent card. All
 transactions are on Concordium testnet with test CCD.
 
