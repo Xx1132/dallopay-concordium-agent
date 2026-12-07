@@ -183,10 +183,10 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
       const block = s.blockHashes?.[0] ?? null
       store.finishInvoice(inv.id, {payer: settlement.payer, txHash: settlement.transaction, block, settled: nowSeconds()})
       const entry = await audit.append('payment.settled', {invoice: inv.id, tx: settlement.transaction, block, payer: settlement.payer, payTo: inv.payTo,
-        amount: inv.amount, asset: inv.asset, sponsor: facilitator.feePayer, sponsorFeeMicroCcd: s.cost ?? null, payerFeeMicroCcd: '0'})
+        amount: inv.amount, asset: inv.asset, sponsor: facilitator.feePayer, sponsorFeeMicroCcd: s.sponsor?.cost ?? null, payerFeeMicroCcd: '0'})
       background(anchorNow('payment.settled').catch(() => {}))
-      return {ok: true, receipt: {...publicInvoice(store.invoice(inv.id)), sponsor: facilitator.feePayer, sponsorFeeMicroCcd: s.cost ?? null, payerFeeMicroCcd: '0', audit: entry.seq},
-        settlement: {...settlement, crossCheck: {source: TESTNET.walletProxy, status: s.status, outcome: s.outcome, to: s.to ?? null, amount: s.amount ?? null}}}
+      return {ok: true, receipt: {...publicInvoice(store.invoice(inv.id)), sponsor: facilitator.feePayer, sponsorFeeMicroCcd: s.sponsor?.cost ?? null, payerFeeMicroCcd: '0', audit: entry.seq},
+        settlement: {...settlement, crossCheck: {source: TESTNET.walletProxy, status: s.status, outcome: s.outcome, to: s.to ?? null, amount: s.amount ?? null, sponsor: s.sponsor ?? null}}}
     },
 
     /** Demo-only payer agent: signs as sender for an invoice of this service, within strict limits. */

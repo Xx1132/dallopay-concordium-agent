@@ -93,7 +93,7 @@ export function createChain({grpcClient, walletProxy = TESTNET.walletProxy, pref
 export function normalizeStatus(hash, s) {
   return {
     hash, status: s.status, outcome: s.outcome ?? null, block: s.blockHashes?.[0] ?? null,
-    sender: s.sender ?? null, recipient: s.to ?? null, amount: s.amount ?? null, cost: s.cost ?? null,
+    sender: s.sender ?? null, recipient: s.to ?? null, amount: s.amount ?? null, cost: s.cost ?? null, sponsor: s.sponsor ?? null,
     memo: s.memo ?? null, registeredData: s.registeredData ?? null, rejectReason: s.rejectReason ?? null,
     explorer: `${TESTNET.explorer}/transaction/${hash}`
   }

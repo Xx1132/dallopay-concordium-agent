@@ -17,6 +17,8 @@ new_sqlite_classes = ["DalloPayAgent"]
 
 [vars]
 PUBLIC_URL = "https://dallopay-concordium-agent.workers.dev"
-SETTLEMENT_BASE_PUB = ""
-SETTLEMENT_SOLANA_PUB = ""
-# Secrets (wrangler secret put): SPONSOR_KEY, PAYER_KEY — Concordium Wallet export JSON, testnet only.
+SETTLEMENT_BASE_PUB = "04a9baf18119dc7794685e659129c0fcf3df33a8e0665a2a43c8f24dc6af33f2821a22aac6c3122df7c78351c5a0923cedaccfdb3b6195983bfec13b8e7f663a39"
+SETTLEMENT_SOLANA_PUB = "485efd53b4358f1127c2c6808595bbf632d7afc4402b66be827f98173411badd"
+SPONSOR_ADDRESS = "4pFcKv9JaHz4Jp3r8gmBWoYSjTWqwta67AgvYvsQfb4DGgg4vF"
+PAYER_ADDRESS = "4BMJMoLjEJYSQWx45176iYrGiRYqrGwnpsd4pJvo47jo8kpq7F"
+# Secrets (wrangler secret put): SPONSOR_KEY, PAYER_KEY: ed25519 sign keys (hex) of the testnet-only sponsor and demo payer.
