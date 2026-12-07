@@ -15,10 +15,16 @@ Deployed Worker:
 - Verify & Access request anchor: https://ccdexplorer.io/testnet/transaction/cdee138ad50867f58a91e0239d532e5512f56fba0b7ac045aab12cc73949f882
 - Verify & Access audit-record anchor: https://ccdexplorer.io/testnet/transaction/bf1c13ab6ea59ff367dcad0781eaef6fd5ef29b24c1094bacdfee28b595a4ec3
 - Verify & Access from the demo page's demo identity (proof built in the Worker): https://ccdexplorer.io/testnet/transaction/712e94e55e256258663ca409f4193f315cc0f802e7d08e1674854611d5166ff8
+- PLT x402 payment, 0.5 EUDemo, sponsored tokenUpdate (payer fee 0): https://ccdexplorer.io/testnet/transaction/08b72311a9924b4fd29237325f9a8f9352d9f61b075ae6fa81db48c9fa65f8c9
+- Kill-switch drill, audit anchor covering halt / refusal / resume: https://ccdexplorer.io/testnet/transaction/ff074da90b9c22782cab573eafd775b6d44c1fac1473987c0583b27426ee7cda
+- Badge #1776 re-anchored to the deployed agent card (setAgentURI): https://ccdexplorer.io/testnet/transaction/d4ef4d3ee919e81fe22d76901602294452fc54488ea50bca84986fb6c3194bf0
 
 Same code, run locally against testnet:
 - x402 payment 1: https://ccdexplorer.io/testnet/transaction/f25c57379f4f18434f4e0f7e538bebe195090ae4db4ccc49538cd82b67990a21
 - x402 payment 2 (from the demo page): https://ccdexplorer.io/testnet/transaction/aac432a1014082c0e8019f1db101b219dc776b3dac9a05e81f2e0ff3d1fea34b
+- First PLT x402 payment, 0.25 EUDemo: https://ccdexplorer.io/testnet/transaction/0bc5bdf2519d906a29e7e08c2e1efff74be697e211fcca21012bd1886f88b9f4
+- EUDemo allow list after an EU-nationality Web3 ID proof (Concordium's testnet allowlist service), A and B: https://ccdexplorer.io/testnet/transaction/31f7f733a9004a68a029119eb51ea0762e4b3241c203e9074b7cc81360b0e32d · https://ccdexplorer.io/testnet/transaction/c6871ad06e7597d9e4e036bb235f35dd12c3709348037eae1947a83daca796e2
+- DalloPay's buyer agent paying another team's x402 seller (PayOnce check_payee), mandate checked before signing: https://ccdexplorer.io/testnet/transaction/f2d22e065033340af76d1aac98ea60f9b72d7b4f93c1546554f4aa82fddf0d7a
 - Audit anchors: https://ccdexplorer.io/testnet/transaction/76791921e55c4484e43acab97f66e0767c0558f6745ffab4c0b4cf1fa7c7d4cc · https://ccdexplorer.io/testnet/transaction/711da4b9395f7df87080d2f63cc1881d58006df87353e96c298d530e486aa409
 - CIS-8 registerExternalKey, Base key: https://ccdexplorer.io/testnet/transaction/d8f3adf3cb531c6a10d12abb36ba6af1e36597ca37a9e2ef6ae013dd7958a0ec
 - CIS-8 registerExternalKey, Solana key: https://ccdexplorer.io/testnet/transaction/af61780b8ae146fb3c3820515c5c9b69f6c0c160fc86a45f621bb8fa256e6ced
@@ -28,8 +34,13 @@ Agent #1776 registration and card anchor (December 5): https://ccdexplorer.io/te
 
 ## 3. Tests and implementation
 
-`npm test`: 26 tests, 26 pass (offline; real ed25519 signatures and the official `@x402/concordium`
-facilitator rules; only the network is replaced). The deployed URLs above answer HTTP 200
+`npm test`: 42 tests, 42 pass (offline; real ed25519 signatures and the official `@x402/concordium`
+facilitator rules; only the network is replaced). They include an attack bench (tampered amount,
+swapped recipient, forged signature, self-payment, underpayment, PLT paid in CCD, foreign sponsor,
+expired invoice, raced double payment, reused signature), the buyer's spend mandate and the kill
+switch; each attack asserts that nothing reached the chain. CI runs them on every push and runs a
+GET-only check of the deployed agent every 6 hours (card hash vs on-chain anchor, official
+badge-check, audit chain, x402 and MCP endpoints). The deployed URLs above answer HTTP 200
 (`/`, `/health`, `/api/status`, `/.well-known/agent-card.json`, `/facilitator/supported`, `POST /mcp`).
 
 ## 4. Concordium components
@@ -40,7 +51,7 @@ facilitator rules; only the network is replaced). The deployed URLs above answer
 - CIS-8 External Key Registry `<12801,0>` (`registerExternalKey`, `owner_of_key`)
 - Concordium ID / Verify & Access (VerificationRequestV1, VerifiablePresentationV1, audit record anchor)
 - RegisterData (audit-log anchoring)
-- Protocol-Level Tokens (live token info and balances; sponsored `tokenUpdate` path tested offline; no PLT payment on chain yet: testnet PLTs are issued by the Concordium team on request)
+- Protocol-Level Tokens (EUDemo: allow-listed through an EU-nationality Web3 ID proof, paid over x402 as a sponsored `tokenUpdate`, node `TokenTransfer` event cross-checked)
 - Concordium Web SDK, gRPC / gRPC-web node API, wallet-proxy
 
 ## 5. Submission Details (Description)
@@ -58,7 +69,12 @@ CIS-8 External Key Registry under the badge owner and checked with owner_of_key.
 CCD or more require a Concordium ID zero-knowledge proof of age 18+ (Verify & Access), anchored on
 chain without storing personal data. Every invoice, refusal, payment and proof is written to a
 SHA-256 hash-chained audit log (EU AI Act Article 12), whose head and Merkle root are anchored with
-RegisterData after each settlement and can be re-verified from the chain. Judges can run all of it
+RegisterData after each settlement and can be re-verified from the chain. Invoices can also be paid
+in a Protocol-Level Token (EUDemo on testnet) through the same sponsored path. On the buying side,
+DalloPay's agent checks a seller's x402 terms against a spend mandate (network, asset, per-purchase
+and daily caps, sponsored fee) before it signs, and it has paid another team's x402 agent this way.
+An operator kill switch stops every money-moving path at once, and the stop itself is in the
+anchored audit log. Judges can run all of it
 in the browser at the live demo; agents use the remote MCP endpoint or the A2A agent card. All
 transactions are on Concordium testnet with test CCD.
 
