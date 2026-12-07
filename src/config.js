@@ -27,7 +27,7 @@ export const DALLOPAY = Object.freeze({
 // agentId is null until the registration below is on chain; the card is served either way.
 export const BUYER = Object.freeze({
   account: '4BMJMoLjEJYSQWx45176iYrGiRYqrGwnpsd4pJvo47jo8kpq7F',
-  agentId: null
+  agentId: 1981
 })
 
 export const LIMITS = Object.freeze({
