@@ -6,6 +6,8 @@
 - Remote MCP (Streamable HTTP, POST): https://dallopay-concordium-agent.nanna5934.workers.dev/mcp
 - Agent card: https://dallopay-concordium-agent.nanna5934.workers.dev/.well-known/agent-card.json
 - Code: https://github.com/Xx1132/dallopay-concordium-agent
+- Pitch deck (6 slides): https://dallopay-concordium-agent.nanna5934.workers.dev/deck · PDF: https://github.com/Xx1132/dallopay-concordium-agent/blob/main/docs/pitch-deck.pdf
+- Screenshots of the live demo: https://github.com/Xx1132/dallopay-concordium-agent/tree/main/docs/screenshots
 
 ## 2. Concordium testnet transactions
 
@@ -15,6 +17,10 @@ Deployed Worker:
 - Verify & Access request anchor: https://ccdexplorer.io/testnet/transaction/cdee138ad50867f58a91e0239d532e5512f56fba0b7ac045aab12cc73949f882
 - Verify & Access audit-record anchor: https://ccdexplorer.io/testnet/transaction/bf1c13ab6ea59ff367dcad0781eaef6fd5ef29b24c1094bacdfee28b595a4ec3
 - Verify & Access from the demo page's demo identity (proof built in the Worker): https://ccdexplorer.io/testnet/transaction/712e94e55e256258663ca409f4193f315cc0f802e7d08e1674854611d5166ff8
+- PLT x402 payment from the demo page, 0.25 EUDemo: https://ccdexplorer.io/testnet/transaction/4901d7889d24d4c4aba7622634c7f9ac5f48f8e4fb732d309644c799ed8386c6
+- x402 payment from the demo page, 0.01 CCD (screenshot 01): https://ccdexplorer.io/testnet/transaction/0fab39e0e4c0f6db02fcd74a58a46b9b80411e965843bec23286036c292afbbe
+- Verify & Access from the demo page, request / audit record (screenshot 03): https://ccdexplorer.io/testnet/transaction/e0d7cc3e6f735cd24729c18f0c12be014849c18cb013705646f015cfab9c4ab7 · https://ccdexplorer.io/testnet/transaction/bf3527efc0e13bcddf43213d871ee82af365bba0955f2e56b110fd6cd9aa9f76
+- Audit anchor re-verified on the demo page (screenshot 04): https://ccdexplorer.io/testnet/transaction/b36275c73adfd2217f9513716f68ff2e9d05f3322420df1729d5a641b63e2259
 - PLT x402 payment, 0.5 EUDemo, sponsored tokenUpdate (payer fee 0): https://ccdexplorer.io/testnet/transaction/08b72311a9924b4fd29237325f9a8f9352d9f61b075ae6fa81db48c9fa65f8c9
 - Kill-switch drill, audit anchor covering halt / refusal / resume: https://ccdexplorer.io/testnet/transaction/ff074da90b9c22782cab573eafd775b6d44c1fac1473987c0583b27426ee7cda
 - Badge #1776 re-anchored to the deployed agent card (setAgentURI): https://ccdexplorer.io/testnet/transaction/d4ef4d3ee919e81fe22d76901602294452fc54488ea50bca84986fb6c3194bf0
@@ -34,14 +40,19 @@ Agent #1776 registration and card anchor (December 5): https://ccdexplorer.io/te
 
 ## 3. Tests and implementation
 
-`npm test`: 42 tests, 42 pass (offline; real ed25519 signatures and the official `@x402/concordium`
+`npm test`: 43 tests, 43 pass (offline; real ed25519 signatures and the official `@x402/concordium`
 facilitator rules; only the network is replaced). They include an attack bench (tampered amount,
 swapped recipient, forged signature, self-payment, underpayment, PLT paid in CCD, foreign sponsor,
 expired invoice, raced double payment, reused signature), the buyer's spend mandate and the kill
 switch; each attack asserts that nothing reached the chain. CI runs them on every push and runs a
 GET-only check of the deployed agent every 6 hours (card hash vs on-chain anchor, official
 badge-check, audit chain, x402 and MCP endpoints). The deployed URLs above answer HTTP 200
-(`/`, `/health`, `/api/status`, `/.well-known/agent-card.json`, `/facilitator/supported`, `POST /mcp`).
+(`/`, `/deck`, `/health`, `/api/status`, `/.well-known/agent-card.json`, `/facilitator/supported`, `POST /mcp`).
+On December 8, 2026 (KST) a Playwright run on the deployed page clicked every section: badge check,
+CIS-8 `owner_of_key`, the four guard refusals (403 each), the x402 payment in CCD and in EUDemo (HTTP
+200, payer fee 0), the signature replay (402, nothing submitted), the demo-identity ZK proof
+(verified, audit record anchored), the audit chain and an anchor re-verification (match), PLT list
+and MCP `tools/list`. All 10 MCP tools were also called over `POST /mcp`.
 
 ## 4. Concordium components
 

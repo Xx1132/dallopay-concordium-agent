@@ -1,0 +1,28 @@
+{
+ "base": "https://dallopay-concordium-agent.nanna5934.workers.dev",
+ "results": {
+  "badge": "Check Result registry_contract ✔ token_address_matches ✔ network_testnet ✔ status_active ✔ card_hash_anchored ✔ card_fetched ✔ card_hash_matches ✔ owner 3adrt6QKPA…i5xxPe agent wallet 3adrt6QKPA…i5xxPe card https://dallopay-concordium-agent.nanna5934.workers.dev/.well-known/agent-card.json sha256 0b",
+  "cis8": "{ \"key\": { \"namespace\": \"eip155:8453\", \"key_type\": \"secp256k1-uncompressed\", \"public_key_hex\": \"04a9baf18119dc7794685e659129c0fcf3df33a8e0665a2a43c8f24dc6af33f2821a22aac6c3122df7c78351c5a0923cedaccfdb",
+  "guard payTo ≠ badge owner": "ok",
+  "guard Revoked CIS-8004 badge": "ok",
+  "guard Badge from a non-official registry": "ok",
+  "guard 150 CCD without Concordium ID proof": "ok",
+  "payment": "PAID · tx 0fab39e0e4…2afbbe",
+  "paymentTx": "https://ccdexplorer.io/testnet/account/3adrt6QKPAHWjBE3f4GJMLmnUDyjssh5HtsXDde8Vy5Wi5xxPe",
+  "replay": "Replay of the previous PAYMENT-SIGNATURE on DP-f41e67d4-4d2d-40ef-9b48-bce0062f029d → HTTP 402",
+  "zk": "Verified · audit record anchor bf3527efc0…aa9f76",
+  "audit": "Hash chain valid · 48 entries head 547ca9ac4c…3c3c14 merkle 88727e8be9…b11aa5 # event hash 48 zk.verified 547ca9ac4c…3c3",
+  "anchorVerify": "On-chain anchor matches the recomputed log on chain (b36275c73a…3e2259 ↗) recomputed entries 42 42 head 92f14408e7…5776f5 92f14408e7…5776f5 merkle 57587cd7e1…b9cce9 57587cd7e1…b9cce9",
+  "plt": "token name decimals paused hh-KYAJPY KYA Test Yen 2 false VCHF VNX Swiss Franc 6 false hh-HTUSD Herald Test Dollar 6 fal",
+  "mcp": "[ \"verify_merchant\", \"check_cross_chain_wallet\", \"create_invoice\", \"get_invoice\", \"get_payment_requirements\", \"get_audit"
+ },
+ "problems": [
+  "console: Failed to load resource: the server responded with a status of 404 ()",
+  "console: Failed to load resource: the server responded with a status of 403 ()",
+  "console: Failed to load resource: the server responded with a status of 403 ()",
+  "console: Failed to load resource: the server responded with a status of 403 ()",
+  "console: Failed to load resource: the server responded with a status of 403 ()",
+  "console: Failed to load resource: the server responded with a status of 402 ()",
+  "console: Failed to load resource: the server responded with a status of 402 ()"
+ ]
+}

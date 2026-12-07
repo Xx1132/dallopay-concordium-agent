@@ -24,13 +24,19 @@ function timingSafeEqual(a, b) {
   return diff === 0
 }
 
+function formatUnits(units, decimals) {
+  const n = BigInt(units), d = Number(decimals), base = 10n ** BigInt(d)
+  const frac = d ? (n % base).toString().padStart(d, '0').replace(/0+$/, '') : ''
+  return (n / base).toString() + (frac ? '.' + frac : '')
+}
+
 export function createApp({store, chain, sponsor, payer, publicUrl, settlementKeys = {}, reg = registry, zk = null, background = p => p.catch(() => {}), plt = {info: pltInfo, list: listPlts}, adminToken = null}) {
   const audit = createAuditLog(store, {agent: {badge: DALLOPAY.badge, agentId: DALLOPAY.agentId}})
   const facilitator = sponsor ? createFacilitator({address: sponsor.address, signer: sponsor.signer, chain, tokenDecimals: async id => (await plt.info(id)).decimals}) : null
   const resolve = badge => reg.resolveBadge(badge)
 
   const publicInvoice = (inv, base = publicUrl) => inv && {
-    ...inv, amountDisplay: inv.asset === 'CCD' ? formatCcd(inv.amount) + ' CCD' : `${inv.amount} (${inv.decimals} decimals) ${inv.asset}`,
+    ...inv, amountDisplay: inv.asset === 'CCD' ? formatCcd(inv.amount) + ' CCD' : `${formatUnits(inv.amount, inv.decimals)} ${inv.asset} (${inv.amount} units)`,
     x402Url: `${base}/x402/invoices/${inv.id}`, explorer: inv.txHash ? txUrl(inv.txHash) : null
   }
 

@@ -3,6 +3,7 @@ export function renderUi({publicUrl}) {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DalloPay Trusted Payment Agent — Concordium Live Demo</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%236aa8ff%27/%3E%3Ctext x=%2716%27 y=%2722%27 font-size=%2716%27 text-anchor=%27middle%27 font-family=%27sans-serif%27 fill=%27%230b1020%27%3ED%3C/text%3E%3C/svg%3E">
 <style>
 :root{--bg:#0b1020;--panel:#121a33;--line:#233056;--text:#e7ecff;--muted:#93a0c8;--ok:#3ccf91;--bad:#ff6b6b;--accent:#6aa8ff;--warn:#ffc061}
 *{box-sizing:border-box}body{margin:0;font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text)}

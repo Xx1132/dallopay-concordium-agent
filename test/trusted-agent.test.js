@@ -228,6 +228,7 @@ test('PLT: a sponsored tokenUpdate pays a token invoice; the node TokenTransfer 
   const inv = await newInvoice(t, {amount: '1250000', asset: 'TUSD'})
   assert.equal(inv.asset, 'TUSD')
   assert.equal(inv.decimals, 6)
+  assert.equal(inv.amountDisplay, '1.25 TUSD (1250000 units)')
   const paid = await payPlt(t, inv)
   const body = await paid.json()
   assert.equal(paid.status, 200, JSON.stringify(body))

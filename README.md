@@ -13,6 +13,18 @@ Everything below runs on Concordium **testnet** with test CCD. None of it is a m
 
 **Live demo:** <https://dallopay-concordium-agent.nanna5934.workers.dev> · **Remote MCP:** `POST https://dallopay-concordium-agent.nanna5934.workers.dev/mcp` · **Agent card:** <https://dallopay-concordium-agent.nanna5934.workers.dev/.well-known/agent-card.json>
 
+**Pitch deck (6 slides):** <https://dallopay-concordium-agent.nanna5934.workers.dev/deck> · [PDF](docs/pitch-deck.pdf)
+
+Screenshots of the live demo, taken with Playwright on the deployed Worker (December 8, 2026 KST):
+
+| x402 payment, payer fee 0 | Pre-flight Guard refusals |
+| --- | --- |
+| [![x402 payment](docs/screenshots/01-x402-paid.png)](docs/screenshots/01-x402-paid.png) | [![Guard](docs/screenshots/02-guard-blocked.png)](docs/screenshots/02-guard-blocked.png) |
+| **Zero-knowledge 18+ proof, verified on chain** | **Article 12 audit log, anchor re-verified** |
+| [![ZK proof](docs/screenshots/03-zk-proof.png)](docs/screenshots/03-zk-proof.png) | [![Audit log](docs/screenshots/04-audit-log.png)](docs/screenshots/04-audit-log.png) |
+
+The transactions in these screenshots: CCD payment [`0fab39e0…2afbbe`](https://ccdexplorer.io/testnet/transaction/0fab39e0e4c0f6db02fcd74a58a46b9b80411e965843bec23286036c292afbbe), Verify & Access request [`e0d7cc3e…9c4ab7`](https://ccdexplorer.io/testnet/transaction/e0d7cc3e6f735cd24729c18f0c12be014849c18cb013705646f015cfab9c4ab7) and audit record [`bf3527ef…aa9f76`](https://ccdexplorer.io/testnet/transaction/bf3527efc0e13bcddf43213d871ee82af365bba0955f2e56b110fd6cd9aa9f76), audit anchor [`b36275c7…3e2259`](https://ccdexplorer.io/testnet/transaction/b36275c73adfd2217f9513716f68ff2e9d05f3322420df1729d5a641b63e2259). The same page paid 0.25 EUDemo [`4901d788…8386c6`](https://ccdexplorer.io/testnet/transaction/4901d7889d24d4c4aba7622634c7f9ac5f48f8e4fb732d309644c799ed8386c6) ([screenshot](docs/screenshots/05-x402-paid-eudemo.png)).
+
 ## What it does
 
 | # | Capability | How |
@@ -113,6 +125,7 @@ The same flows through the **deployed Worker** (`dallopay-concordium-agent.nanna
 | Proof verified in the Worker (gRPC-web), audit-record hash anchored | [`bf1c13ab…5a4ec3`](https://ccdexplorer.io/testnet/transaction/bf1c13ab6ea59ff367dcad0781eaef6fd5ef29b24c1094bacdfee28b595a4ec3) |
 | Demo-identity proof built inside the Worker (2.4 s), verified, audit-record hash anchored; the same session then opened a 150 CCD invoice | [`712e94e5…166ff8`](https://ccdexplorer.io/testnet/transaction/712e94e55e256258663ca409f4193f315cc0f802e7d08e1674854611d5166ff8) |
 | Sponsor C topped up with 3,000 test CCD from A | [`7f163179…8dc433`](https://ccdexplorer.io/testnet/transaction/7f163179b2e388560ad33ff77a36e72bd8291ff7f15cd6f8fb08f08a1b8dc433) |
+| PLT x402 payment from the demo page (EUDemo selected), 0.25 EUDemo | [`4901d788…8386c6`](https://ccdexplorer.io/testnet/transaction/4901d7889d24d4c4aba7622634c7f9ac5f48f8e4fb732d309644c799ed8386c6) |
 | **PLT x402 payment:** 0.5 EUDemo B → A as a sponsored `tokenUpdate` (payer fee 0, sponsor fee 8.498224 CCD), `TokenTransfer` event cross-checked | [`08b72311…65f8c9`](https://ccdexplorer.io/testnet/transaction/08b72311a9924b4fd29237325f9a8f9352d9f61b075ae6fa81db48c9fa65f8c9) |
 | Kill-switch drill: halted, an invoice refused with `503 agent_halted`, resumed; audit head (entries 1–22) anchored | [`ff074da9…ee7cda`](https://ccdexplorer.io/testnet/transaction/ff074da90b9c22782cab573eafd775b6d44c1fac1473987c0583b27426ee7cda) |
 | Badge #1776 re-anchored to the deployed agent card (`setAgentURI`, SHA-256 `0b56ad95…2280f`); the official `badge-check` reports every check true | [`d4ef4d3e…194bf0`](https://ccdexplorer.io/testnet/transaction/d4ef4d3ee919e81fe22d76901602294452fc54488ea50bca84986fb6c3194bf0) |
@@ -182,7 +195,7 @@ Node.js 22.13 or newer.
 
 ```sh
 npm ci
-npm test                      # 42 tests, offline, real ed25519 signatures and the official x402 rules
+npm test                      # 43 tests, offline, real ed25519 signatures and the official x402 rules
 npm run smoke:live            # GET-only checks of the deployed agent (no keys)
 npm start                     # http://localhost:8787 (read-only without keys)
 ```
