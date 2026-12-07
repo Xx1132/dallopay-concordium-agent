@@ -1,117 +1,176 @@
-# DalloPay Trusted Invoice Agent
+# DalloPay Trusted Payment Agent (Concordium)
 
-A merchant's assistant needs to answer two questions before it marks an order paid. Who owns the receiving account, and which invoice did the customer pay? This agent resolves a CIS-8004 badge to its registered owner, creates a uniquely referenced test CCD invoice, and checks a finalized Concordium transfer against that invoice. An assistant can call four MCP tools over stdio. A human can run the same operations from a terminal.
+An agent that takes payments for a merchant has to be sure of three things before any money moves:
+the merchant is who its badge says, the receiving address really belongs to that merchant on every
+chain it settles on, and the payment that arrives is the one the invoice asked for. DalloPay
+([dallopay.com](https://dallopay.com)) already moves stablecoins on Base and Solana. This agent puts
+Concordium identity in front of those payments: an HTTP 402 payment flow on Concordium where the payer
+pays **0 CCD in fees**, a guard that refuses before a transaction exists, a link from DalloPay's
+Base/Solana payout keys to its verified Concordium owner, a zero-knowledge age gate, and an audit
+trail whose head is anchored on chain.
 
-## Run
+Everything below runs on Concordium **testnet** with test CCD. None of it is a mainnet payment.
 
-Use Node.js 22.13 or newer and npm (the ledger uses the built-in `node:sqlite`, which is enabled by default from 22.13; on Node 22.11 and earlier the tests stop with `ERR_UNKNOWN_BUILTIN_MODULE: node:sqlite`). The live mode needs outbound HTTPS to the Concordium badge service and TLS gRPC to grpc.testnet.concordium.com on port 20000.
+**Live demo:** `LIVE_URL` · **Remote MCP:** `LIVE_URL/mcp` · **Agent card:** `LIVE_URL/.well-known/agent-card.json`
 
-```sh
-npm ci
-npm test
-npm run demo
-npm run agent -- network
-```
+## What it does
 
-The offline demo injects an explicitly simulated transfer into the production matching logic. CLI and MCP commands always query the live services. Testnet CCD is the supported asset. There is no signing key, payment relay or mainnet mode in this application.
-
-## Make a testnet payment
-
-1. Create a Concordium Testnet identity and account in the wallet. Register a DalloPay merchant agent on the official registry, select testnet and use the DalloPay account as owner. Register with a public preliminary card, then embed the official resolver’s badge extension into the hosted card and use the registry’s Set Agent URI operation to re-anchor the final bytes. Start from [public/agent-card.json](public/agent-card.json). It is an unregistered draft until the badge is issued. Prefer a commit-pinned raw HTTPS URL when anchoring the final card.
-2. Use the new merchant badge in the commands below. The verifier checks the official registry contract, testnet, active badge status, ownership and published card hash. Issuance picks the registered owner as the receiver. Copy the returned recipient and exact memo text from the invoice.
-3. With a **different** funded testnet account, send the exact native test CCD amount in a Concordium wallet that supports a public text memo. Paste the reference verbatim as a text memo. For SDK wallets, the JSON output also supplies the exact CBOR-encoded memo hex. Sign in the wallet. Save the transaction hash.
-4. Check the transfer after finalization. The agent pins the node genesis and requires a successful transfer-with-memo whose hash, recipient, amount and encoded memo all match. Retrieve the same reference again to obtain the persistent receipt and its CCDExplorer transaction URL.
-
-```sh
-npm run agent -- badge <merchant-badge>
-npm run agent -- issue <merchant-badge> 1.25
-npm run agent -- verify <DP-reference> <transaction-hash>
-npm run agent -- show <DP-reference>
-```
+| # | Capability | How |
+| --- | --- | --- |
+| 1 | **HTTP x402 v2, scheme `exact`, with V1 sponsored transactions** | `GET /x402/invoices/{id}` answers `402` with a `PAYMENT-REQUIRED` header. The payer builds a V1 transfer naming the facilitator as sponsor and signs as **sender only**; it sends it back in `PAYMENT-SIGNATURE`. The facilitator runs the official `@x402/concordium` verification rules, adds the sponsor signature, submits, waits for finality and returns `PAYMENT-RESPONSE`. A second, independent read through the official wallet-proxy must agree on sender, recipient, amount and outcome before the invoice is marked paid. |
+| 2 | **Pre-flight Guard** | Before an invoice is created, before a 402 challenge and again before the sponsor signs: the CIS-8004 badge must be from the official registry `<12802,0>` and `Active`, the agent card bytes must hash to the on-chain metadata hash, `payTo` must be the badge owner or its registered agent wallet, and the invoice must be open, unexpired and not already settled. A failure answers `403`/`400`/`409` and is written to the audit log; no transaction is built. |
+| 3 | **Protocol-Level Tokens** | Invoices can be denominated in a PLT. Token decimals and pause state are read from the chain (`/api/plt`), never from the server; PLT payments use the same sponsored path with a `tokenUpdate` transfer. |
+| 4 | **Hosted Agent Registry MCP, CIS-8004 and CIS-8** | Badges resolve live through Concordium's hosted MCP (`https://agent-registry-mcp.concordium.com/mcp`) and indexer; the card is fetched and re-hashed on every check. DalloPay's Base (EVM) and Solana settlement keys are registered in the CIS-8 External Key Registry `<12801,0>` under the badge owner, and `owner_of_key` must return that owner. |
+| 5 | **Concordium ID / Verify & Access** | Invoices of 100 CCD or more need a zero-knowledge proof of age ≥ 18. The `VerificationRequestV1` is anchored on chain; the holder answers with a `VerifiablePresentationV1`; the server verifies it against the chain and anchors only the audit-record hash. No attribute is revealed or stored. |
+| 6 | **EU AI Act Article 12 audit trail** | Every invoice, guard decision, payment and proof is a SHA-256 hash-chained log entry. The head hash and the Merkle root of the log are CBOR-encoded and registered on Concordium with `RegisterData` after each settlement; `/api/audit/anchors/{tx}` re-reads the bytes from chain and recomputes them from the log. |
+| 7 | **Agents can use it** | Remote MCP over Streamable HTTP at `/mcp`, the original stdio MCP (`src/mcp.js`), and an A2A agent card at `/.well-known/agent-card.json`. |
 
 ## Architecture
 
-| Entry point | Role |
+```mermaid
+flowchart LR
+  subgraph Clients
+    J[Judge in a browser]
+    A[AI agent via MCP]
+    P[Payer agent]
+  end
+  subgraph Worker["Cloudflare Worker + Durable Object (SQLite)"]
+    UI[Live demo UI]
+    MCP["/mcp (Streamable HTTP)"]
+    RS["x402 resource server<br/>/x402/invoices/:id"]
+    G[Pre-flight Guard]
+    F["Facilitator<br/>@x402/concordium rules<br/>sponsor signature"]
+    ZK[Verify & Access gate]
+    L["Audit log<br/>SHA-256 chain + Merkle"]
+  end
+  subgraph Concordium testnet
+    R["CIS-8004 &lt;12802,0&gt;<br/>hosted Registry MCP + indexer"]
+    K["CIS-8 &lt;12801,0&gt;<br/>owner_of_key"]
+    N["Node / wallet-proxy<br/>V1 sponsored tx, RegisterData"]
+  end
+  J --> UI --> RS
+  A --> MCP --> RS
+  P -- "PAYMENT-SIGNATURE" --> RS
+  RS --> G
+  G --> R
+  G --> K
+  G --> ZK
+  RS --> F --> N
+  ZK --> N
+  RS --> L --> N
+```
+
+The same `createApp` fetch handler runs in the Worker (`src/worker.js`, one SQLite-backed Durable
+Object so invoice state, nonces and the audit chain have a single writer) and in Node (`src/server.js`).
+
+| File | Role |
 | --- | --- |
-| src/mcp.js | Offers verify_merchant, issue_invoice, get_invoice and verify_payment to an MCP client over stdio. |
-| src/cli.js | Issues invoices, prints wallet instructions, verifies finalized transfers and retrieves receipts. |
-| src/network.js | Calls the official check-badge REST endpoint, checks the testnet CIS-8004 registry at 12802.0, pins the gRPC genesis hash, and reads finalized transaction summaries using the Concordium SDK. |
-| src/invoices.js | Generates a unique public memo, stores exact microCCD integers as decimal text, and atomically assigns each finalized transfer hash to at most one invoice. |
+| `src/app.js` | HTTP routes and the operations shared by routes and MCP tools |
+| `src/x402.js` | 402 challenge, payer payload (V1 sponsored transfer), facilitator built on `@x402/concordium` |
+| `src/guard.js` | Pre-flight checks and the 403/400/409 mapping |
+| `src/registry.js` | Hosted Registry MCP, indexer, card hashing, CIS-8 `owner_of_key` |
+| `src/cis8.js` | Settlement keys, EIP-191 / ed25519 proofs over the registry's canonical bytes, `registerExternalKey` |
+| `src/zk.js` | `VerificationRequestV1` / `VerifiablePresentationV1` / audit record |
+| `src/audit.js`, `src/anchor.js` | Hash-chained log, Merkle root, CBOR anchor, `RegisterData` |
+| `src/chain.js` | gRPC(-web) node client plus the wallet-proxy for submission and independent checks |
+| `src/ui.js`, `src/mcp-http.js`, `src/tools.js`, `src/card.js` | Demo page, remote MCP, tool definitions, agent card |
 
-Run an MCP host with command `node` and argument `/absolute/path/to/src/mcp.js`. Set `DALLO_LEDGER` to an absolute database path shared with the CLI if needed. Default storage is invoices.sqlite in the current directory. Historical paid receipts preserve the original evidence. Open invoices require the owner to still match at reconciliation. Failed verification leaves the invoice open for another attempt.
+## Testnet evidence (December 7, 2026 UTC)
 
-## Recorded checks and submission status
+Accounts (all derived from one testnet-only identity issued by the Test IDP):
 
-On December 1, 2026 the live testnet node returned the configured genesis. The hosted badge service returned a valid active merchant record for the external Trace12 reference badge. That rehearsal looked records up only, and the successful settlement in `npm run demo` uses a local fixture.
-
-On December 5, 2026 (UTC) DalloPay ran the whole flow on Concordium **testnet** with its own accounts. Every amount is test CCD. None of this is a mainnet payment or a production launch.
-
-| Evidence | Value |
+| Role | Account |
 | --- | --- |
-| Merchant account A (registry owner and invoice recipient) | `3adrt6QKPAHWjBE3f4GJMLmnUDyjssh5HtsXDde8Vy5Wi5xxPe` |
-| Payer account B (a separate credential, not an alias of A) | `4BMJMoLjEJYSQWx45176iYrGiRYqrGwnpsd4pJvo47jo8kpq7F` |
-| Agent | #1776 in the testnet CIS-8004 registry `12802,0`, registered from account A in [`ff1e9345…8eca8c`](https://ccdexplorer.io/testnet/transaction/ff1e93450c99dee66850c8cda1ac836e7574cc7a510983d44a1926371e8eca8c) |
-| Final agent card | [`public/merchant-card.json` at commit `33d4b596`](https://raw.githubusercontent.com/Xx1132/dallopay-concordium-agent/33d4b5961f6de4f515d229b35c429224def6b2ad/public/merchant-card.json), SHA-256 `97752b272ea749fcb83ef8b53e579b57caf504a0c3bc603edcca44d525421801` |
-| Set Agent URI | [`cc6090f1…5de779`](https://ccdexplorer.io/testnet/transaction/cc6090f1a6b0e70702f0baf50138692bd1ee7cd803aae4c7f83503d5ed5de779) from account A anchors that URI and hash |
-| Local checks | `npm ci`; `npm test` passed 9 of 9; `node src/cli.js network` returned testnet with the pinned genesis `4221332d34e1694168c2a0c0b3fd0f273809612cb13d000d5c2e00e85f50f796` |
-| Badge check | `node src/cli.js badge` passed: active, published card hash equal to the on-chain metadata hash, registered owner equal to account A |
-| Invoice | `DP-47a4b169-69d6-4a92-9854-aa0fdd4d216b` for 1.25 CCD (`1250000` microCCD) to account A. Its memo text is the same reference |
-| Payment | Transfer with memo [`5e3d894f…08ab53`](https://ccdexplorer.io/testnet/transaction/5e3d894fba21abbf46d7916f8555a6faa87a2c521d0dc08f318d533d3408ab53) from account B, finalized in block `4fa2f927845661981dc4f74b05572527f25659ef13a9022e7d1b54fb369d46c5` (height 51,708,267, 13:01:38 UTC) |
-| Receipt | `verify` and a later `show` on the same ledger both return `PAID` with the same reference, recipient, microCCD, memo text, hash, block and explorer URL |
+| Merchant A: badge #1776 owner, invoice recipient, CIS-8 owner | [`3adrt6QK…5xxPe`](https://ccdexplorer.io/testnet/account/3adrt6QKPAHWjBE3f4GJMLmnUDyjssh5HtsXDde8Vy5Wi5xxPe) |
+| Payer B (pays 0 CCD in fees) | [`4BMJMoLj…kpq7F`](https://ccdexplorer.io/testnet/account/4BMJMoLjEJYSQWx45176iYrGiRYqrGwnpsd4pJvo47jo8kpq7F) |
+| Sponsor / facilitator C (pays the fees, anchors the log) | [`4pFcKv9J…gg4vF`](https://ccdexplorer.io/testnet/account/4pFcKv9JaHz4Jp3r8gmBWoYSjTWqwta67AgvYvsQfb4DGgg4vF) |
 
-CCDExplorer shows the payment as a successful testnet transfer of Ͼ1.250000 from account index 20369 (B) to 20368 (A) with the memo `DP-47a4b169-69d6-4a92-9854-aa0fdd4d216b`. The invoice ledger (SQLite) is not in this repository.
+| Step | Transaction |
+| --- | --- |
+| x402 payment 1: 0.01 CCD B → A, V1 sponsored by C (payer fee 0, sponsor fee 6.653535 CCD) | [`f25c5737…990a21`](https://ccdexplorer.io/testnet/transaction/f25c57379f4f18434f4e0f7e538bebe195090ae4db4ccc49538cd82b67990a21) |
+| Audit anchor after payment 1 (`RegisterData`, entries 1–3, re-verified from chain) | [`76791921…c7d4cc`](https://ccdexplorer.io/testnet/transaction/76791921e55c4484e43acab97f66e0767c0558f6745ffab4c0b4cf1fa7c7d4cc) |
+| x402 payment 2 from the demo UI (HTTP 200 after 8.8 s) | [`aac432a1…fea34b`](https://ccdexplorer.io/testnet/transaction/aac432a1014082c0e8019f1db101b219dc776b3dac9a05e81f2e0ff3d1fea34b) |
+| Audit anchor after payment 2 (entries 1–16) | [`711da4b9…6aa409`](https://ccdexplorer.io/testnet/transaction/711da4b9395f7df87080d2f63cc1881d58006df87353e96c298d530e486aa409) |
+| CIS-8 `registerExternalKey`: Base settlement key `0x0A61334A398B17C9dC0092090f23Fa936e67A9db` → A | [`d8f3adf3…58a0ec`](https://ccdexplorer.io/testnet/transaction/d8f3adf3cb531c6a10d12abb36ba6af1e36597ca37a9e2ef6ae013dd7958a0ec) |
+| CIS-8 `registerExternalKey`: Solana settlement key `5sWN5mTH2KZN9KrDBVyw8hKk4XMuw7HhCQMYFZQs9aGL` → A | [`af61780b…6e6ced`](https://ccdexplorer.io/testnet/transaction/af61780b8ae146fb3c3820515c5c9b69f6c0c160fc86a45f621bb8fa256e6ced) |
+| Verify & Access: anchored `VerificationRequestV1` (age ≥ 18) | [`9da28ad3…f01742`](https://ccdexplorer.io/testnet/transaction/9da28ad39ea48eb0afdf431f5a16922321a1821508686d2bb4aec9f3cef01742) |
+| Verify & Access: anchored audit-record hash after the proof verified | [`7c137e18…1c8d1d`](https://ccdexplorer.io/testnet/transaction/7c137e1808e17b51d2095acdbdd19232b6e28df07cbfe95c2f0bbe10f61c8d1d) |
+| Sponsor account C created (credential deployment) | [`7fe2ae45…8ae37c`](https://ccdexplorer.io/testnet/transaction/7fe2ae45e0b9e20bef667f3a03e53fc5638c98ee8fdc660ce5c78f42408ae37c) |
+| Sponsor C funded with 500 test CCD from A | [`0c4e3c0f…cb9c6f`](https://ccdexplorer.io/testnet/transaction/0c4e3c0fe124b13a217b48b8446fd37018b78f47b1163890c93c55828fcb9c6f) |
 
-An earlier registration, agent #1772, came from a wallet that was lost before its card was re-anchored. It still carries the registry UI's placeholder metadata hash and is not used. Commit `bb06446` published a card for it and is superseded by `33d4b596`.
+Balances read from the wallet-proxy after payment 1: B went from 19,993.366297 to 19,993.356297 CCD
+(exactly the 0.01 CCD invoice, no fee); the wallet-proxy reports the fee under `sponsor.cost` for C.
 
-Status, as a checklist:
+Guard refusals recorded against live registry data: an invoice to B (not the badge owner) → `403
+guard_payto_owner`; testnet badge `JyP9U6SVHZgayqA5XfHfA` (agent #11, `Revoked`) → `403
+guard_badge_active`; 150 CCD without a proof → `403 guard_zk_identity`; the same 150 CCD with the
+verified session above → accepted.
 
-- [x] DalloPay-owned testnet account A, registered in the official testnet Agent Registry, with its own badge (agent #1776)
-- [x] Final agent card published at a commit-pinned URL and re-anchored with Set Agent URI from account A
-- [x] A finalized 1.25 CCD transfer with the invoice memo from a second testnet account B
-- [x] The resulting CCDExplorer transaction link
-- [x] A demo video of up to 3 minutes: [DalloPay_Concordium_Demo_20261205.mp4](https://drive.google.com/file/d/1m5_cws9QxuI2zYIjibV5nuZNFdMJUYyj/view) (2 min 24 s, 1080p, public Google Drive link)
-- [x] Final submission on Encode (Checkpoint 2 saved December 5, 2026 at 23:02 KST)
+Badge #1776 (`JyP9YR7FtcBfA9LCHLQHU`) was registered and its card re-anchored on December 5, 2026
+([`ff1e9345…8eca8c`](https://ccdexplorer.io/testnet/transaction/ff1e93450c99dee66850c8cda1ac836e7574cc7a510983d44a1926371e8eca8c),
+[`cc6090f1…5de779`](https://ccdexplorer.io/testnet/transaction/cc6090f1a6b0e70702f0baf50138692bd1ee7cd803aae4c7f83503d5ed5de779)).
+The earlier memo-based flow and its payment [`5e3d894f…08ab53`](https://ccdexplorer.io/testnet/transaction/5e3d894fba21abbf46d7916f8555a6faa87a2c521d0dc08f318d533d3408ab53)
+remain available through `src/cli.js` and the stdio MCP.
 
-## Concordium components used
+What is not shown on chain: no PLT payment was executed (the PLT path reads live token data and
+builds the sponsored `tokenUpdate`, but the demo accounts hold no PLT). The zero-knowledge proof
+above was produced by `scripts/zk-holder.mjs` from the Test IDP identity and its seed, in place of
+the Concordium Wallet extension; the demo page also offers the wallet route.
 
-| Component | Where | What it does in this project |
+## Competitive edge
+
+| | DalloPay | Typical hackathon payment agent |
 | --- | --- | --- |
-| Agent Registry and the Verified by Concordium badge (CIS-8004, contract `12802,0` on testnet) | `src/network.js` — `readBadge`, `verifiedOwner` | Resolves a merchant badge through the official resolver, then requires: network `testnet`, the pinned chain `ccd:<genesis>`, the CIS-8004 contract at `12802,0`, a matching token address, `on_chain.status === "Active"`, the published card fetched, its SHA-256 equal to the on-chain metadata hash, and the on-chain owner equal to the account that receives the payment. Every check must pass; otherwise no invoice is issued. |
-| Registry ownership as the payee | `src/cli.js`, `src/mcp.js` (`issue_invoice`) | The invoice recipient is the badge's registered owner account. The caller cannot pass in a different address. |
-| Finalized native CCD transfer with a public memo | `src/network.js` — `nodeClient`, `checkNetwork`, `normalizeTransfer` | Pins the node genesis, then requires a Finalized `TransferWithMemo` whose hash, sender, recipient, `microCcdAmount` and CBOR-encoded memo all match the open invoice before it writes a paid receipt. |
-| MCP server over stdio | `src/mcp.js` | Four tools — `verify_merchant`, `issue_invoice`, `get_invoice`, `verify_payment` — so an assistant can run the whole flow without a browser. |
+| x402 | v2 headers, official `@x402/concordium` facilitator rules, V1 sponsored tx, independent wallet-proxy cross-check | 402 page or a plain transfer |
+| Before money moves | Badge status, card hash, payTo ownership, invoice state, ZK gate — refused before a transaction exists | Checks after the transfer, or none |
+| Cross-chain | Base and Solana payout keys bound to the badge owner through CIS-8 and checked with `owner_of_key` | Concordium only |
+| Audit | Hash chain + Merkle root anchored with `RegisterData`, re-verifiable from chain | Server logs |
+| Production | Part of DalloPay, which runs stablecoin payments on Base and Solana today | Standalone demo |
 
-Deliberately not used, so the submission does not overstate the integration: x402, Protocol-Level
-Tokens, sponsored transactions, Concordium ID / Verify and Access, and the hosted Agent Registry MCP
-server. The badge lookup uses the registry's public REST resolver directly; this project's own MCP
-server is what an assistant calls.
+## Run
+
+Node.js 22.13 or newer.
+
+```sh
+npm ci
+npm test                      # 21 tests, offline, real ed25519 signatures and the official x402 rules
+npm start                     # http://localhost:8787 (read-only without keys)
+```
+
+To sign, give the server testnet-only keys from files outside the repository:
+
+```sh
+SPONSOR_KEY_FILE=… SPONSOR_ADDRESS=… PAYER_KEY_FILE=… PAYER_ADDRESS=… npm start
+```
+
+A key file holds a Concordium Wallet "Export private key" JSON, or a 32-byte ed25519 sign key in hex
+with its address. The service refuses non-testnet exports.
+
+Deploy: `npm run deploy` (builds the browser wallet bundle and runs `wrangler deploy`), then
+`wrangler secret put SPONSOR_KEY` and `wrangler secret put PAYER_KEY`.
+
+Scripts: `npm run cis8:register` (register settlement keys in CIS-8), `npm run zk:holder` (answer a
+Verify & Access request with a testnet identity).
 
 ## Path to mainnet
 
-1. **Pilot on testnet with one merchant.** Register one real merchant account, have it issue two
-   same-value invoices, pay one, and let the merchant match the receipt independently while the
-   second invoice stays open. That is the decision the agent exists to support.
-2. **Pin a mainnet configuration.** A separate network profile with the mainnet genesis hash, the
-   mainnet CIS-8004 registry address and the mainnet badge resolver. The current code pins the
-   testnet genesis and `12802,0`; mainnet values must be verified from the official registry config
-   before any payment is trusted.
-3. **Onboard a mainnet merchant.** A mainnet Concordium identity for the merchant (via the ID App) and
-   a mainnet badge owned by the merchant's account. The badge is what proves a verified human stands
-   behind the receiving account.
-4. **Operate it.** Authenticated multi-merchant hosting (today there is one ledger file per
-   deployment), durable invoice storage with backups, per-merchant keys or sponsored fees instead of
-   the payer's own CCD for fees, and retention rules for invoice and payment records.
-5. **Tokens and compliance.** Stablecoin support needs Protocol-Level Token event validation rather
-   than native CCD amounts, and an audit trail shaped for EU AI Act record keeping (Article 12).
-   Protocol-Level Locks, once they ship, are the natural bound on what an agent may spend.
-
-For the pilot, onboard one DalloPay merchant on testnet, match a payment from a second account, and have the merchant retrieve the same receipt independently.
+1. **Network profile.** Mainnet genesis, the mainnet CIS-8004 and CIS-8 contract addresses and the
+   mainnet hosted registry, pinned and checked against the node at start, as testnet is today.
+2. **Sponsor operations.** The facilitator account becomes a funded DalloPay treasury account with a
+   per-merchant fee budget, rate limits and alerts; the sponsor key moves to an HSM or KMS.
+3. **Merchants.** Each merchant gets a mainnet identity, a badge and CIS-8 registrations for its real
+   Base and Solana payout wallets; DalloPay refuses settlement to any external wallet without an
+   active CIS-8 link to the badge owner.
+4. **Stablecoins.** Settle in PLT stablecoins through the same sponsored `tokenUpdate` path.
+5. **Identity.** Use the Concordium ID app for holders and per-merchant policies (age, residence) in
+   Verify & Access requests.
+6. **Records.** Keep the audit log in durable storage with retention rules and anchor it on a schedule
+   as well as after each settlement.
 
 ## References
 
-- [Concordium hackathon rules and required submission evidence](https://www.concordium.com/article/concordium-trusted-agents-hackathon-encode-club)
+- [Concordium Trusted Agents Hackathon](https://www.concordium.com/article/concordium-trusted-agents-hackathon-encode-club)
+- [x402 for Concordium (`@x402/concordium`)](https://www.npmjs.com/package/@x402/concordium)
+- [Hosted Agent Registry MCP](https://agent-registry-mcp.concordium.com/mcp) · [indexer](https://agent-registry-indexer.concordium.com/)
 - [Official testnet registry](https://testnet-agent-registry.concordium.com/dashboard)
 - [Concordium badge verification standard](https://docs.concordium.com/en/mainnet/technical-reference/agent-registry/concordium-badge.html)
-- [Official registry environment configuration](https://agent-registry.concordium.com/config.js)
-- [Public testnet node setup](https://docs.concordium.com/en/mainnet/tools/transactions.html)
-- [Request test CCD](https://docs.concordium.com/en/mainnet/tutorials/plt/request-ccd.html)

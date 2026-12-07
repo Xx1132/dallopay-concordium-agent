@@ -6,7 +6,12 @@
     "agent": "node src/cli.js",
     "mcp": "node src/mcp.js",
     "test": "node --test",
-    "demo": "node src/demo.js"
+    "demo": "node src/demo.js",
+    "start": "node src/server.js",
+    "build:web": "esbuild web/zk-wallet.js --bundle --format=esm --platform=browser --minify --outfile=public/static/zk-wallet.js --define:global=globalThis",
+    "deploy": "npm run build:web && wrangler deploy",
+    "cis8:register": "node scripts/cis8-register.mjs",
+    "zk:holder": "node scripts/zk-holder.mjs"
   },
   "repository": {
     "type": "git",
