@@ -6,7 +6,7 @@
 - Remote MCP (Streamable HTTP, POST): https://dallopay-concordium-agent.nanna5934.workers.dev/mcp
 - Agent card: https://dallopay-concordium-agent.nanna5934.workers.dev/.well-known/agent-card.json
 - Code: https://github.com/Xx1132/dallopay-concordium-agent
-- Demo video (2 min 20 s, recorded from the live demo): https://github.com/Xx1132/dallopay-concordium-agent/blob/main/docs/demo-video.mp4
+- Demo video (2 min 15 s, recorded from the live demo): https://github.com/Xx1132/dallopay-concordium-agent/blob/main/docs/demo-video.mp4
 - Pitch deck (6 slides): https://dallopay-concordium-agent.nanna5934.workers.dev/deck · PDF: https://github.com/Xx1132/dallopay-concordium-agent/blob/main/docs/pitch-deck.pdf
 - Screenshots of the live demo: https://github.com/Xx1132/dallopay-concordium-agent/tree/main/docs/screenshots
 
