@@ -47,7 +47,7 @@ export async function verifyPresentation({requestJson, presentationJson, session
   const presentation = VerifiablePresentationV1.fromJSON(presentationJson)
   const result = await VerificationAuditRecordV1.createChecked(sessionId, request, presentation, grpc, 'Testnet')
   if (result.type !== 'success') return {verified: false, reason: String(result.error?.message ?? result.error ?? 'verification failed')}
-  const record = result.value
+  const record = result.result ?? result.value
   return {
     verified: true,
     anchor: VerificationAuditRecordV1.createAnchor(record, {app: 'DalloPay'}),
