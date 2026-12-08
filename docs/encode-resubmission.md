@@ -1,13 +1,15 @@
 # Encode resubmission (December 2026)
 
-DalloPay Trusted Payment Agent: identity first, then the money moves. Everything below runs on test
-networks (Concordium testnet, Base Sepolia, Solana devnet) with test tokens.
+DalloPay Trusted Payment Agent: identity first, then the money moves. DalloPay runs stablecoin payments
+at dallopay.com; this agent makes them safe for AI agents: DalloPay Merchant → Concordium ZK & Guard →
+Cross-Chain Settlement. Everything below runs on test networks (Concordium testnet, Base Sepolia, Solana
+devnet) with test tokens.
 
 ## 1. URLs
 
 - Live demo: https://dallopay-concordium-agent.nanna5934.workers.dev
 - Pitch deck (6 slides): https://dallopay-concordium-agent.nanna5934.workers.dev/deck · PDF: https://github.com/Xx1132/dallopay-concordium-agent/blob/main/docs/pitch-deck.pdf
-- Demo video (90 s, recorded from the current live demo: health strip with x402 Doctor's verdict, one-click settlement, Base and Solana explorers, three attacks refused with HTTP 402, the badge kill switch, x402-guard on a production service with a Concordium mainnet badge, a Merkle inclusion proof checked in the browser, x402 Doctor's seller check run live (`node scripts/doctor-check.mjs`: badge verified, seller ZK proof verified), and the Connect Concordium Wallet panel with a setAgentURI pin on ccdexplorer.io; the browser recording has no wallet extension, so that pin is the one signed from our stand-in test account): https://github.com/Xx1132/dallopay-concordium-agent/blob/main/docs/demo-video.mp4
+- Demo video (90 s, recorded live. 0:00–0:15 hook: dallopay.com, a live stablecoin payment service, and the two questions an agent payment must answer first: who gets paid, and can the payment be replayed. The payer screen shown is dallopay.com's demo mode (sample data). 0:15–0:55 live proof on testnet: one-click settlement with a 0 CCD sponsored fee and real Base Sepolia and Solana devnet transactions, three attacks refused with HTTP 402, a Merkle inclusion proof checked in the browser, x402 Doctor's seller check (badge and seller ZK proof verified). 0:55–1:30 open source: x402-guard from `npx` on a production service with a Concordium mainnet badge, the same guard as a GitHub Action in CI, the EU AI Act Article 12 evidence export; close on dallopay.com): https://github.com/Xx1132/dallopay-concordium-agent/blob/main/docs/demo-video.mp4
 - The kill-switch flip recorded as it happened (90 s, the build before this one): https://github.com/Xx1132/dallopay-concordium-agent/blob/main/docs/demo-video-v2.mp4
 - First demo video (2 min 15 s, before the redesign and the cross-chain work): https://drive.google.com/file/d/1mVFY4ErosTGPyKLGWXy7Q4Xz9osXz4gf/view?usp=sharing
 - Replay attack demo, as JSON: `curl -s -X POST https://dallopay-concordium-agent.nanna5934.workers.dev/api/demo/replay`

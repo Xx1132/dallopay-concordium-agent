@@ -57,6 +57,16 @@ h1 em{font-style:normal;color:var(--link)}
 .sub{margin:0 0 26px;font-size:clamp(16px,1.35vw,18.5px);color:var(--soft);max-width:54ch}
 .cta-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .fine{margin:16px 0 0;font-size:13px;color:var(--muted)}
+.hero .wrap>.hlead{grid-column:1/-1}.hero h1{margin-bottom:22px}
+.pipe{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:34px;counter-reset:none}
+.pipe li{position:relative;display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:18px;background:var(--block);border:1px solid var(--line);box-shadow:var(--edge),var(--drop)}
+.pipe li+li::before{content:"";position:absolute;left:-30px;top:50%;width:22px;height:2px;background:var(--link);opacity:.75}
+.pipe li+li::after{content:"";position:absolute;left:-14px;top:calc(50% - 5px);border:5px solid transparent;border-left:7px solid var(--link);opacity:.75}
+.pipe .pn{position:absolute;top:-9px;left:14px;font-size:11px;font-weight:700;line-height:18px;padding:0 7px;border-radius:9px;background:var(--action);color:#fff}
+.pipe .pi{flex:0 0 46px;height:46px;display:grid;place-items:center;border-radius:13px;background:rgba(214,228,255,.07);color:var(--link)}
+.pipe b{display:block;font-size:16.5px;letter-spacing:-.02em}.pipe small{display:block;margin-top:3px;font-size:13px;line-height:1.4;color:var(--soft)}
+.hero .kicker a{color:inherit;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:980px){.pipe{grid-template-columns:1fr;gap:22px}.pipe li+li::before{left:50%;top:-20px;width:2px;height:16px}.pipe li+li::after{left:calc(50% - 5px);top:-8px;border:5px solid transparent;border-top:7px solid var(--link)}}
 .kpis{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .kpi{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;text-align:left;width:100%;min-height:100%;padding:18px 18px 16px;border-radius:20px;background:var(--block);border:1px solid var(--line);box-shadow:var(--edge),var(--drop);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:var(--text);cursor:pointer;font:inherit;transition:border-color .16s ease}
 .kpi:hover{border-color:var(--line-strong);background:var(--block)}
@@ -143,10 +153,15 @@ pre{background:rgba(2,9,24,.62);border:1px solid var(--line);border-radius:12px;
 <a class="hp doc" id="hpDoctor" href="/api/x402-doctor" target="_blank" title="x402 Doctor's Concordium seller check of this agent"><i></i><span>x402 Doctor</span></a></div>
 <span id="status" class="status"></span></div></div></header>
 
-<section class="hero"><div class="wrap"><div>
-<span class="kicker">Concordium Trusted Agents · live on testnet</span>
-<h1>Identity first.<br><em>Then the money moves.</em></h1>
-<p class="sub">A payment agent for AI agents on Concordium. Both sides show a verified CIS-8004 badge, the buyer proves its age in zero knowledge, the payment costs the payer 0 CCD, and the merchant is settled on Base and Solana, with a post-quantum receipt for every step.</p>
+<section class="hero"><div class="wrap"><div class="hlead">
+<span class="kicker"><span><a href="https://dallopay.com" target="_blank" rel="noopener">DalloPay</a> runs stablecoin payments at dallopay.com · this agent: Concordium testnet</span></span>
+<h1>Stablecoin payments for AI agents.<br><em>Identity first, then the money moves.</em></h1>
+<ol class="pipe" aria-label="How a payment moves">
+<li><span class="pn">1</span><div class="pi">${svg('mark', 30, 'pm')}</div><div><b>DalloPay Merchant</b><small>x402 invoice priced in USD · HTTP 402</small></div></li>
+<li><span class="pn">2</span><div class="pi"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v6c0 4.2 2.9 7.6 7 9 4.1-1.4 7-4.8 7-9V6l-7-3Z"/><path d="m9 12 2.2 2.2L15.2 10"/></svg></div><div><b>Concordium ZK &amp; Guard</b><small>CIS-8004 badges · ZK 18+ proof · 0 CCD sponsored fee · replays refused</small></div></li>
+<li><span class="pn">3</span><div class="pi"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17h18M5 17V9M19 17V9M5 9c3 4 11 4 14 0M9 17v-5M15 17v-5M12 17v-6"/></svg></div><div><b>Cross-Chain Settlement</b><small>Base Sepolia + Solana devnet · badge-bound wallets · Merkle root on Concordium</small></div></li>
+</ol></div><div>
+<p class="sub">When an AI agent pays instead of a person, two questions come first: who gets paid, and can this payment be replayed? This agent answers both on Concordium before any money moves, then settles the merchant on Base and Solana, with a post-quantum receipt for every step.</p>
 <div class="cta-row"><button class="cta" onclick="runFromHero()"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5-11-6.5Z"/></svg>Run One-Click Settlement</button><button class="cta wallet" id="walletBtn" onclick="walletOpen()"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18M16 14.5h2"/></svg>Connect Concordium Wallet</button><button class="cta kill" id="killBtn" onclick="killDemo()"><span class="dot" aria-hidden="true"></span>Judge Kill-Switch Demo</button></div>
 <div class="cta-links"><button onclick="goTab('x402',true);replayDemo(true)">Replay attack demo</button><button onclick="goTab('audit',true);exportAudit()">Audit evidence export</button><button onclick="goTab('audit',true)">Verify it yourself</button><a href="/deck">Pitch deck →</a></div>
 <p class="fine">No wallet needed for the demo; with Concordium Wallet for Web you can pay or pin a card hash yourself. Settlement: about 45 seconds. Kill switch: revoke a seller's badge on chain and its invoices, x402 payments and Base + Solana settlement stop. A used payment is refused with HTTP 402. Testnet only.</p>

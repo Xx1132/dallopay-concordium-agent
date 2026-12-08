@@ -2,6 +2,12 @@
 
 # DalloPay Trusted Payment Agent
 
+**[DalloPay](https://dallopay.com) runs stablecoin payments at dallopay.com. This agent makes them safe for AI agents: Concordium ZK identity and a guard stop fraudulent or replayed agent payments before any money moves, then the merchant is settled on Base and Solana.** (Concordium testnet build.)
+
+| 1 · DalloPay Merchant | → | 2 · Concordium ZK & Guard | → | 3 · Cross-Chain Settlement |
+| --- | :-: | --- | :-: | --- |
+| x402 invoice priced in USD, answered with HTTP 402 | | CIS-8004 badges, ZK 18+ proof, 0 CCD sponsored fee, replays refused with 402 | | Base Sepolia + Solana devnet, only to badge-bound wallets, Merkle root on Concordium |
+
 [![ci](https://github.com/Xx1132/dallopay-concordium-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/Xx1132/dallopay-concordium-agent/actions/workflows/ci.yml)
 ![network: testnet only](https://img.shields.io/badge/network-testnet%20only-f59e0b)
 ![x402 v2](https://img.shields.io/badge/x402-v2%20exact-2563eb)
@@ -10,8 +16,8 @@
 ![node >= 22.13](https://img.shields.io/badge/node-%E2%89%A5%2022.13-informational)
 [![x402 Doctor: live verdict](https://dallopay-concordium-agent.nanna5934.workers.dev/badge/x402-doctor.svg)](https://dallopay-concordium-agent.nanna5934.workers.dev/api/x402-doctor)
 
-**Identity first, then the money moves.** An x402 payment agent for AI agents on Concordium, and
-`x402-guard`, a zero-dependency tool that checks any x402 seller before an agent pays it.
+**Identity first, then the money moves.** The agent comes with `x402-guard`, a zero-dependency tool (CLI,
+SDK and GitHub Action) that checks any x402 seller before an agent pays it.
 
 - The seller and the buyer each show a CIS-8004 badge; the agent re-reads the registry before every
   invoice, payment and settlement.
@@ -33,7 +39,7 @@
 
 **Live demo:** <https://dallopay-concordium-agent.nanna5934.workers.dev> · **API:** [`/openapi.json`](https://dallopay-concordium-agent.nanna5934.workers.dev/openapi.json) · **Threat model:** [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) · **Pitch deck:** [/deck](https://dallopay-concordium-agent.nanna5934.workers.dev/deck) ([PDF](docs/pitch-deck.pdf))
 
-**Demo video (90 s, the current build: the x402 Doctor pill in the header, one-click settlement, three attacks refused, kill switch, x402-guard on a mainnet-badged service, a Merkle inclusion proof, x402 Doctor's live verdict in a terminal, and the Connect Concordium Wallet panel with a setAgentURI on the explorer):** [docs/demo-video.mp4](docs/demo-video.mp4) ([subtitles](docs/demo-video.srt)) · **The kill-switch flip recorded as it happened:** [docs/demo-video-v2.mp4](docs/demo-video-v2.mp4) · **First video (2 min 15 s):** [Watch on Google Drive](https://drive.google.com/file/d/1mVFY4ErosTGPyKLGWXy7Q4Xz9osXz4gf/view?usp=sharing)
+**Demo video (90 s, recorded live: 0:00 the hook on dallopay.com and why agent payments need identity and replay protection; 0:15 live proof: one-click settlement with a 0 CCD sponsored fee and real Base and Solana transactions, three attacks refused with HTTP 402, a Merkle inclusion proof, x402 Doctor's verdict; 0:55 open source: `npx` x402-guard on a mainnet-badged service, the GitHub Action, the EU AI Act Article 12 export; close on dallopay.com):** [docs/demo-video.mp4](docs/demo-video.mp4) ([subtitles](docs/demo-video.srt)) · **The kill-switch flip recorded as it happened:** [docs/demo-video-v2.mp4](docs/demo-video-v2.mp4) · **First video (2 min 15 s):** [Watch on Google Drive](https://drive.google.com/file/d/1mVFY4ErosTGPyKLGWXy7Q4Xz9osXz4gf/view?usp=sharing)
 
 [![Live demo](docs/screenshots/00-hero.png)](https://dallopay-concordium-agent.nanna5934.workers.dev)
 
