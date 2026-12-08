@@ -13,14 +13,15 @@ Everything below runs on Concordium **testnet** with test CCD. None of it is a m
 
 **New in this resubmission (December 8, 2026):**
 
-- **Identity-gated cross-chain settlement, with a real Base Sepolia transaction.** After the buyer agent's
+- **Identity-gated cross-chain settlement, with real Base Sepolia and Solana devnet transactions.** After the buyer agent's
   Concordium ID proof (age ≥ 18, zero knowledge), both agents' CIS-8004 badges and the x402 payment are
   final, DalloPay prices the invoice in USD at a live market quote and settles to the merchant's
   **CIS-8-bound** wallet on Base Sepolia, never anywhere else. The treasury needs no funds: it is an
   ERC-4337 account whose gas Base's public paymaster sponsors, and it settles through
   [`DalloTestSettlementDollar`](contracts/DalloTestSettlementDollar.sol), a source-verified token contract
-  that refuses a second settlement of the same payment. A Solana devnet transfer is signed alongside.
-  The receipt names every gate and is signed post-quantum. One button on the live demo runs it all.
+  that refuses a second settlement of the same payment. The same value goes out on Solana devnet as a
+  transfer with memo. The buyer is agent #2008, whose account and age proof come from a second, separate
+  identity. The receipt names every gate and is signed post-quantum. One button on the live demo runs it all.
 - **Live ecosystem interop.** Buyer agent #1981 ran its Pre-flight Guard against **10 live x402 sellers
   from other teams**: it paid the 3 that proved `payTo` is their registered agent's wallet, refused 6
   before signing, and one seller refused us. Anyone can run the guard on any seller URL from the page.
@@ -47,7 +48,7 @@ Screenshots of the live demo, taken with Playwright on the deployed Worker (Dece
 | **Guard on other teams' sellers: vet402 refused, 3 paid** | **Audit anchor signed with ML-DSA-65, re-verified** |
 | [![Ecosystem interop](docs/screenshots/09-interop-refused.png)](docs/screenshots/09-interop-refused.png) | [![PQ anchor](docs/screenshots/10-audit-anchor-pq.png)](docs/screenshots/10-audit-anchor-pq.png) |
 
-**One click, 54 s: ZK proof → PLT payment → live quote → real Base Sepolia settlement → post-quantum receipt**
+**One click, 45 s: ZK proof → PLT payment → live quote → real Base Sepolia and Solana devnet settlement → post-quantum receipt**
 
 [![Identity-gated cross-chain settlement](docs/screenshots/07-cross-chain-settlement.png)](docs/screenshots/07-cross-chain-settlement.png)
 
@@ -132,12 +133,13 @@ Object so invoice state, nonces and the audit chain have a single writer) and in
 
 ## Testnet evidence (December 7, 2026 UTC)
 
-Accounts (all derived from one testnet-only identity issued by the Test IDP):
+Accounts. A, B and C come from one testnet-only identity issued by the Test IDP; D comes from a second, separate one (its own seed phrase and identity object), so the buyer and the seller of the live demo do not share an identity:
 
 | Role | Account |
 | --- | --- |
 | Merchant A: badge #1776 owner, invoice recipient, CIS-8 owner | [`3adrt6QK…5xxPe`](https://ccdexplorer.io/testnet/account/3adrt6QKPAHWjBE3f4GJMLmnUDyjssh5HtsXDde8Vy5Wi5xxPe) |
-| Payer B (pays 0 CCD in fees) | [`4BMJMoLj…kpq7F`](https://ccdexplorer.io/testnet/account/4BMJMoLjEJYSQWx45176iYrGiRYqrGwnpsd4pJvo47jo8kpq7F) |
+| Payer B, buyer agent #1981 (pays 0 CCD in fees; the demo's buyer until December 8) | [`4BMJMoLj…kpq7F`](https://ccdexplorer.io/testnet/account/4BMJMoLjEJYSQWx45176iYrGiRYqrGwnpsd4pJvo47jo8kpq7F) |
+| Payer D, buyer agent #2008, second identity (the live demo's buyer; its ZK proofs come from this identity) | [`36FGWWTN…tfesz`](https://ccdexplorer.io/testnet/account/36FGWWTNPzYMUPpvXpNCPaSU3NBqkvFUcdSe5P4ZvQC34tfesz) |
 | Sponsor / facilitator C (pays the fees, anchors the log) | [`4pFcKv9J…gg4vF`](https://ccdexplorer.io/testnet/account/4pFcKv9JaHz4Jp3r8gmBWoYSjTWqwta67AgvYvsQfb4DGgg4vF) |
 
 | Step | Transaction |
@@ -192,10 +194,12 @@ remain available through `src/cli.js` and the stdio MCP.
 | ML-DSA-65 + Ed25519 attestation keys pinned on chain (`RegisterData`: `dallopay:pqkey:v1:ML-DSA-65:2f739c7f…`) | [`ecd22d60…883b35`](https://ccdexplorer.io/testnet/transaction/ecd22d601ae361c59608fba5e0e6fce240827de64d35b72caafa58531d883b35) |
 | Audit anchor signed with ML-DSA-65 (`/api/audit/anchors/{tx}` → `matches: true`, `postQuantum.verified: true`) | [`41bfe3e7…887926`](https://ccdexplorer.io/testnet/transaction/41bfe3e7bf0a30c0d5431f22bfa1722bb1a6ec4e8ae27effc5f2b76b54887926) |
 | Base Sepolia setup, one sponsored user operation: treasury account `0xc48955ba94d9d926295ee1d8bef519dc89b477cb` and token `0x3b00e7e43ab26a6a6d3e1425dcc5a5f2fbdc428a` deployed (source verified on [Sourcify](https://sourcify.dev/server/v2/contract/84532/0x3b00e7e43ab26a6a6d3e1425dcc5a5f2fbdc428a), exact match) | [`0x2cec3313…ab9ce0`](https://sepolia.basescan.org/tx/0x2cec3313961adea84fac55de3d1d9f4e3072c8b7dffcfc9b3c3b3f4f95ab9ce0) |
-| Settlement run from the demo page's button: Verify & Access result anchored for buyer #1981 | [`531fbd0f…5df30e`](https://ccdexplorer.io/testnet/transaction/531fbd0fffe36025845faf70b8759e97047e303f68c740533e74bd05e45df30e) |
-| Settlement run: x402 payment of 0.25 EUDemo (PLT) by #1981, invoice requiring its badge and the ZK proof | [`9f798598…df233f`](https://ccdexplorer.io/testnet/transaction/9f7985983563c9d04444ab6d2148d27934e917b0199129bcd14e02b6eadf233f) |
-| **Settlement on Base Sepolia:** the invoice quoted at $0.2716175 (EUR/USD 1.08647, median of Kraken and Coinbase) → 0.271617 tDUSD credited to the CIS-8-bound address `0x0A61334A…67A9db`, memo names the Concordium transaction, gas sponsored | [`0xdf4f4344…667ff4`](https://sepolia.basescan.org/tx/0xdf4f43447a21cd364fe9ac783ba46867992534e33b57a2da4408b62b6d667ff4) |
-| Its receipt `DS-c56146f3…` (every gate true, quote and catalog recorded, ML-DSA-65 + Ed25519 verified; Solana devnet leg signed by the treasury, id `5tifyLxD…T4M7LR`, not relayed) | [JSON](https://dallopay-concordium-agent.nanna5934.workers.dev/api/settlements/DS-c56146f3-d45a-4c2e-bae5-6d5ce51cf9b8) · [verify](https://dallopay-concordium-agent.nanna5934.workers.dev/api/settlements/DS-c56146f3-d45a-4c2e-bae5-6d5ce51cf9b8/verify) |
+| Second identity: account D created from its own seed phrase and Test IDP identity object; allow-listed for EUDemo through its own EU-nationality proof; registered as buyer agent **#2008** and its card anchored (official `badge-check`: Active, hash matches) | [`31b317ab…41b70b`](https://ccdexplorer.io/testnet/transaction/31b317abbfb30edacf703effff12c7b081e5a3f8e8b53113922970c10141b70b) · [`63418c1d…3fb217`](https://ccdexplorer.io/testnet/transaction/63418c1d10fb890a5f878168545709ee26123dd2b780432bd7ed338ce53fb217) · [`8d287119…c5bb45`](https://ccdexplorer.io/testnet/transaction/8d2871191adc731e75743c98f3e5dda2f882aec270406e992bb5af855dc5bb45) · [`2ef46b5d…7a9ec0`](https://ccdexplorer.io/testnet/transaction/2ef46b5dbce8f1cc38dfd543c8662c9fbf66417a9b5600d3f11eeb7a6d7a9ec0) |
+| Settlement run from the demo page's button (45 s): Verify & Access result for buyer #2008, proved from the buyer's own identity | [`b93ea697…c1cac8`](https://ccdexplorer.io/testnet/transaction/b93ea6976c396f95222d31601acbc71af211fe4da1efce418c6a73c6e2c1cac8) |
+| Settlement run: x402 payment of 0.25 EUDemo (PLT) by #2008, invoice requiring its badge and the ZK proof | [`685041ee…79ad0e`](https://ccdexplorer.io/testnet/transaction/685041eeed4736230da2ca8796b9ac9e1411c0d0e4adfc59d16cc4749479ad0e) |
+| **Settlement on Base Sepolia:** the invoice quoted at $0.2716075 (EUR/USD 1.08643, median of Kraken and Coinbase) → 0.271607 tDUSD credited to the CIS-8-bound address `0x0A61334A…67A9db`, memo names the Concordium transaction, gas sponsored | [`0xc66231dd…3f8e43`](https://sepolia.basescan.org/tx/0xc66231dd21cf1da7d4b0420ac24f03d75df19d933476650d69a8664e203f8e43) |
+| **Settlement on Solana devnet:** 0.004526037 SOL (the same USD value at SOL/USD) to the CIS-8-bound address `5sWN5mTH…Qs9aGL`, memo names the Concordium transaction; submitted and read back by the agent | [`3nduvGoc…rh3WxH`](https://explorer.solana.com/tx/3nduvGocvQSRCNTUH7ogWpv16VL7nzjUKHu1TXfFisDAShD8UwnvwgsVSbvEnGafZKsHzX8Ys24JSfWmqurh3WxH?cluster=devnet) |
+| Its receipt `DS-328b94e6…` (every gate true, quote and catalog recorded, both legs settled, ML-DSA-65 + Ed25519 verified) | [JSON](https://dallopay-concordium-agent.nanna5934.workers.dev/api/settlements/DS-328b94e6-0e1f-4038-95d7-06dbf5f5ddae) · [verify](https://dallopay-concordium-agent.nanna5934.workers.dev/api/settlements/DS-328b94e6-0e1f-4038-95d7-06dbf5f5ddae/verify) |
 | Other teams' tools on our seller: VeriFlow's hosted guard passes every check ([record](docs/proof/veriflow-checks-dallopay.json)); vet402's free check answers badge `go` ([record](docs/proof/vet402-checks-dallopay.json)) | — |
 | Fail-closed live: the same flow without the ZK proof → `403 settlement_gate_zk_age_18`, nothing sent | invoice `DP-50d79564…`, payment [`1b71a8de…04e60b`](https://ccdexplorer.io/testnet/transaction/1b71a8dee25e4477cd61468c3536490667fd3cff38e1fb51e8f1d51eaa04e60b) |
 
@@ -221,11 +225,12 @@ below predates this guard.
 How the legs move. Base Sepolia needs no funds and no key from anyone else: the user operation goes
 through public bundlers and Base's public Sepolia paymaster, and the Worker reads the token's
 `Settlement` event back from the chain before it calls the leg settled. tDUSD is a test token with no
-value; the amount is the invoice's USD value at the recorded quote. On Solana the treasury still needs
-devnet SOL (the faucets need a sign-in), and the public devnet RPC refuses Cloudflare Worker addresses:
-the agent signs the transfer over a blockhash the caller read from devnet and the page relays it from
-the browser. The transaction id is the agent's signature and is in the signed receipt before broadcast.
-Without devnet SOL the leg is returned signed and labelled `signed_for_relay`, never as settled.
+value; the amount is the invoice's USD value at the recorded quote. On Solana the treasury holds devnet
+SOL from the public faucet. The agent signs the transfer first (the transaction id is its signature, so
+the signed receipt names it before broadcast), then submits it and reads it back when a public devnet
+node answers the Worker; public nodes often refuse or rate-limit Cloudflare addresses, and then the page
+submits the same bytes from the browser and `POST /api/settlements/{id}/confirm` has the agent read the
+transfer back and sign a confirmation. A leg is called settled only after it was read back from the chain.
 
 ### PLT: EUDemo
 
@@ -247,8 +252,8 @@ The full exchange is in [`docs/proof/interop-payonce-x402.json`](docs/proof/inte
 PayOnce answered `UNVERIFIED` for merchant A, correctly: A is backed by a personal Test IDP identity
 and has not bound a name in PayOnce's payee book.
 
-Notes. The sample accounts on this page are DalloPay's own test accounts; the ZK proofs come from a
-testnet demo identity, and the Concordium Wallet for Web buttons ask the extension when it is
+Notes. The sample accounts on this page are DalloPay's own test accounts (two test identities); the ZK proofs come from the buyer's
+testnet identity, and the Concordium Wallet for Web buttons ask the extension when it is
 installed. Anyone can pay an invoice from their own wallet (below).
 
 ## What a judge can re-check
@@ -265,7 +270,7 @@ Every row is a command or a link, not a claim.
 | The agents check each other | `node --test test/two-way.test.js`, and the receipt of [`6aceba62…cb7a2e`](https://ccdexplorer.io/testnet/transaction/6aceba622b576b064408f59678d2f4c3a2944e0f40d156acc952e6b43ecb7a2e) in [docs/proof](docs/proof/two-way-badge-x402.json) |
 | The operator can stop it | The kill-switch drill above, and its audit entries `agent.halted`, `payment.refused_halted`, `agent.resumed` |
 | Settlement only after every identity gate, only to CIS-8-bound wallets | `node --test test/crosschain-pq.test.js`; live: `curl -s $AGENT/api/settlements/gates/<invoice>`; a settlement's legs and signatures: `/api/settlements/<id>/verify` |
-| The Base settlement is real and happens once per payment | the `Settlement` event of [`0xdf4f4344…667ff4`](https://sepolia.basescan.org/tx/0xdf4f43447a21cd364fe9ac783ba46867992534e33b57a2da4408b62b6d667ff4); `settled(keccak256(memo))` on the token; the verified source on Sourcify; `scripts/verify.mjs` reads the event from a public Base Sepolia node |
+| The Base settlement is real and happens once per payment | the `Settlement` event of [`0xc66231dd…3f8e43`](https://sepolia.basescan.org/tx/0xc66231dd21cf1da7d4b0420ac24f03d75df19d933476650d69a8664e203f8e43); `settled(keccak256(memo))` on the token; the verified source on Sourcify; `scripts/verify.mjs` reads the event from a public Base Sepolia node |
 | Another team's guard agrees about our seller | [docs/proof/veriflow-checks-dallopay.json](docs/proof/veriflow-checks-dallopay.json): VeriFlow's hosted `check_seller` on a live DalloPay invoice, six checks, all pass |
 | Receipts and anchors are signed post-quantum, against the chain | `curl -s https://raw.githubusercontent.com/Xx1132/dallopay-concordium-agent/main/scripts/verify.mjs \| node --input-type=module -` (OpenSSL ML-DSA-65, public RPCs only) |
 | The guard on other teams' sellers | `curl -s -X POST $AGENT/api/interop/check -H 'content-type: application/json' -d '{"url":"https://cleartopay-concordium.vercel.app/api/preclear?order=2"}'` |
@@ -276,7 +281,7 @@ Node.js 22.13 or newer.
 
 ```sh
 npm ci
-npm test                      # 63 tests, offline, real ed25519 / ML-DSA-65 signatures and the official x402 rules
+npm test                      # 65 tests, offline, real ed25519 / ML-DSA-65 signatures and the official x402 rules
 npm run smoke:live            # GET-only checks of the deployed agent (no keys), 11 checks
 npm run verify:live           # the independent verifier (Node 24+)
 npm start                     # http://localhost:8787 (read-only without keys)

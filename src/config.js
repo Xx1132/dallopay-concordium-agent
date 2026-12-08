@@ -30,6 +30,14 @@ export const BUYER = Object.freeze({
   agentId: 1981
 })
 
+// The buyer the live demo pays with since December 8, 2026: account D, created from a second, separate
+// testnet identity (its own seed phrase and Test IDP identity object), so buyer and seller no longer
+// share an identity. Its Verify & Access proofs come from that identity. agentId is null until registered.
+export const BUYER_2 = Object.freeze({
+  account: '36FGWWTNPzYMUPpvXpNCPaSU3NBqkvFUcdSe5P4ZvQC34tfesz',
+  agentId: 2008
+})
+
 export const LIMITS = Object.freeze({
   invoiceTtlSeconds: 900,          // an invoice can be paid for 15 minutes
   x402TimeoutSeconds: 300,         // maxTimeoutSeconds in PaymentRequirements (<= 600 facilitator cap)

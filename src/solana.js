@@ -9,7 +9,7 @@ export const SOLANA_DEVNET = Object.freeze({
   name: 'solana-devnet', caip2: 'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1',
   rpc: 'https://api.devnet.solana.com',
   // Public devnet nodes, tried in order. api.devnet.solana.com refuses Cloudflare Worker addresses.
-  rpcs: ['https://api.devnet.solana.com', 'https://solana-devnet.api.onfinality.io/public'], explorer: sig => `https://explorer.solana.com/tx/${sig}?cluster=devnet`,
+  rpcs: ['https://api.devnet.solana.com', 'https://solana-devnet.api.onfinality.io/public', 'https://solana-devnet.gateway.tatum.io'], explorer: sig => `https://explorer.solana.com/tx/${sig}?cluster=devnet`,
   addressExplorer: a => `https://explorer.solana.com/address/${a}?cluster=devnet`
 })
 export const SYSTEM_PROGRAM = '11111111111111111111111111111111'
@@ -61,7 +61,7 @@ const b64 = bytes => { let s = ''; for (const b of bytes) s += String.fromCharCo
 
 export function createSolana({rpcs = SOLANA_DEVNET.rpcs, fetchImpl = (...a) => fetch(...a)} = {}) {
   let id = 0, preferred = 0
-  const refused = (status, msg) => status === 403 || status === 429 || status >= 500 || /blocked|rate.?limit|forbidden|too many|paid plan|api key/i.test(msg ?? '')
+  const refused = (status, msg) => status === 403 || status === 429 || status >= 500 || /blocked|rate.?limit|forbidden|too many|paid plan|api key|exceeded your limit/i.test(msg ?? '')
   async function call(method, params) {
     let last
     for (let k = 0; k < rpcs.length * 3; k++) {
@@ -69,7 +69,8 @@ export function createSolana({rpcs = SOLANA_DEVNET.rpcs, fetchImpl = (...a) => f
       if (k % 3) await new Promise(r => setTimeout(r, 1200 * (k % 3)))  // public nodes rate-limit bursts: back off, then try the next node
       try {
         const r = await fetchImpl(rpcs[i], {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({jsonrpc: '2.0', id: ++id, method, params}), signal: AbortSignal.timeout(20000)})
-        const body = await r.json().catch(() => ({error: {message: 'HTTP ' + r.status}}))
+        let body = await r.json().catch(() => ({error: {message: 'HTTP ' + r.status}}))
+        if (!body.error && !('result' in body)) body = {error: {message: body.message ?? 'HTTP ' + r.status}}   // a gateway's own refusal (no JSON-RPC envelope)
         if (body.error && refused(r.status, body.error.message)) { last = Error(`Solana ${method} (${new URL(rpcs[i]).host}): ${body.error.message}`); continue }
         if (body.error) throw Object.assign(Error(`Solana ${method}: ${body.error.message}`), {rpcCode: body.error.code, final: true})
         preferred = i

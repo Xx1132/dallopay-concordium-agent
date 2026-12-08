@@ -34,6 +34,7 @@ function fakeSolana({funded = true} = {}) {
     balance: async a => a === solanaAddress(pub.solana) ? 0n : (funded ? 5_000_000_000n : 0n),
     blockhash: async () => base58(new Uint8Array(32).fill(9)),
     async send(tx) {
+      if (!funded) throw Error('Solana sendTransaction: Transaction simulation failed: Attempt to debit an account but found no record of a prior credit.')
       const sig = tx.slice(1, 65), msg = tx.slice(65)
       const [nKeys, at] = shortVec(msg, 3)
       const keys = Array.from({length: nKeys}, (_, i) => msg.slice(at + i * 32, at + i * 32 + 32))
@@ -189,7 +190,7 @@ test('settlement: all gates pass -> Base settle() to the CIS-8-bound address at 
   const [base, sol] = s.receipt.destinations
   assert.equal(sol.status, 'settled')
   assert.equal(sol.address, solanaAddress(pub.solana))
-  assert.equal(sol.amount, '890880', 'first transfer to a new account carries the rent-exempt minimum')
+  assert.equal(sol.amount, '1667', 'the quoted value in lamports')
   assert.ok(sol.memo.includes(paid.txHash))
   assert.equal(sol.matches, true)
   assert.equal(base.status, 'settled')
@@ -215,20 +216,22 @@ test('settlement: all gates pass -> Base settle() to the CIS-8-bound address at 
   t.close()
 })
 
-test('settlement: an unfunded treasury gives a signed Solana transaction that is not broadcast, labelled so', async () => {
+test('settlement: an unfunded treasury gives a signed Solana transaction that is not on chain, labelled so', async () => {
   const t = settlementApp({funded: false})
   const inv = await paidInvoice(t, {amount: '0.01', zkSession: verifiedZk(t.store)})
   const s = await (await post(t.call, '/api/settlements', {invoiceId: inv.id})).json()
   assert.equal(s.status, 'SETTLED', 'the Base leg needs no funds')
   const solLeg = s.receipt.destinations.find(l => l.chain === 'Solana devnet')
-  assert.equal(solLeg.status, 'signed_not_broadcast')
-  assert.match(solLeg.reason, /not broadcast/)
+  assert.equal(solLeg.status, 'signed_for_relay', 'signed, with its transaction id, never called settled')
+  assert.match(solLeg.workerRpc, /no record of a prior credit/)
+  assert.ok(solLeg.txHash && solLeg.signedTransactionBase64)
   assert.equal(t.solana.sent.size, 0)
   t.close()
 })
 
 test('settlement: when the server cannot reach Solana devnet it signs over a caller-read blockhash for anyone to relay; without one the leg is an error', async () => {
-  const blocked = Object.assign(fakeSolana(), {balance: async () => { throw Error('Solana getBalance: Your IP or provider is blocked from this endpoint') }})
+  const real = fakeSolana(), refuse = async () => { throw Error('Solana: Your IP or provider is blocked from this endpoint') }
+  const blocked = {...real, blockhash: refuse, send: refuse}
   const mk = () => testApp({owners: {[PAYER]: [{tokenId: 1981, status: 'Active', badge: BUYER_BADGE}]},
     record: badge => badge === BUYER_BADGE ? badgeRecord({badge, tokenId: 1981, owner: PAYER, agentWallet: PAYER}) : badgeRecord(),
     extra: {attestationSeed: SEED, settlementKeys: pub, solana: blocked, evm: fakeEvm(), aa: fakeAa({fail: true}), quote: fakeQuote, catalog: fakeCatalog}})
@@ -247,12 +250,37 @@ test('settlement: when the server cannot reach Solana devnet it signs over a cal
   assert.equal(base58(tx.slice(65 + 3 + 1 + 4 * 32, 65 + 3 + 1 + 5 * 32)), blockhash)
   assert.equal(s.attestation.statement.destinations[1].txHash, leg.txHash, 'the signed receipt commits to the transaction id before broadcast')
   assert.equal((await (await post(t.call, '/api/settlements', {invoiceId: inv.id, solanaBlockhash: 'not base58!'})).json()).reused, true)
+  // Nobody relayed it yet: the agent will not confirm. After a relay it reads the transfer back and signs what it saw.
+  const early = await post(t.call, `/api/settlements/${s.id}/confirm`, {})
+  assert.equal((await early.json()).error, 'not_on_chain')
+  await real.send(tx)
+  const confirmed = await (await post(t.call, `/api/settlements/${s.id}/confirm`, {})).json()
+  assert.equal(confirmed.status, 'SETTLED')
+  assert.equal(confirmed.relayConfirmation.statement.txHash, leg.txHash)
+  assert.equal((await (await post(t.call, '/api/attest/verify', confirmed.relayConfirmation)).json()).verified, true)
+  assert.equal(confirmed.attestation.statement.status, 'SIGNED_FOR_RELAY', 'the original signed receipt is not rewritten')
   const u = mk()
   const inv2 = await paidInvoice(u, {amount: '0.05', zkSession: verifiedZk(u.store)})
   assert.equal((await (await post(u.call, '/api/settlements', {invoiceId: inv2.id, solanaBlockhash: '0OIl'})).json()).error, 'invalid_blockhash')
   const s2 = await (await post(u.call, '/api/settlements', {invoiceId: inv2.id})).json()
   assert.equal(s2.receipt.destinations[1].status, 'error')
   t.close(); u.close()
+})
+
+test('settlement: a transfer the agent submitted but could not read back keeps its transaction id and is confirmed later, never recorded as an error', async () => {
+  const real = fakeSolana()
+  const flaky = {...real, waitFinalized: async () => { throw Error('Solana getSignatureStatuses: Too Many Requests') }}
+  const t = testApp({owners: {[PAYER]: [{tokenId: 1981, status: 'Active', badge: BUYER_BADGE}]},
+    record: badge => badge === BUYER_BADGE ? badgeRecord({badge, tokenId: 1981, owner: PAYER, agentWallet: PAYER}) : badgeRecord(),
+    extra: {attestationSeed: SEED, settlementKeys: pub, solana: flaky, evm: fakeEvm(), aa: fakeAa(), quote: fakeQuote, catalog: fakeCatalog}})
+  const inv = await paidInvoice(t, {amount: '0.05', zkSession: verifiedZk(t.store)})
+  const s = await (await post(t.call, '/api/settlements', {invoiceId: inv.id})).json()
+  const leg = s.receipt.destinations.find(l => l.chain === 'Solana devnet')
+  assert.deepEqual([leg.status, leg.broadcastBy], ['signed_for_relay', 'agent'])
+  assert.ok(real.sent.has(leg.txHash), 'the transfer went out under the id in the signed receipt')
+  const confirmed = await (await post(t.call, `/api/settlements/${s.id}/confirm`, {})).json()
+  assert.equal(confirmed.relayConfirmation.statement.txHash, leg.txHash)
+  t.close()
 })
 
 test('settlement quote: the median of the market sources prices the invoice; no source means no settlement', async () => {

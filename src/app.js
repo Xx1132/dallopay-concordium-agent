@@ -11,7 +11,7 @@ import { auditAnchorPayload, decodeAuditAnchor, registerData, verifyRegisteredDa
 import { createFacilitator, createPaymentPayload, headers as x402h, paymentRequired, requirementsFor, sameRequirements, pltInfo, listPlts, pltTransferFromNode } from './x402.js'
 import { renderUi } from './ui.js'
 import { renderDeck } from './deck.js'
-import { agentCard, buyerCard } from './card.js'
+import { agentCard, buyerCard, buyerCard2 } from './card.js'
 import { handleMcp } from './mcp-http.js'
 import { deriveAttestationKeys, signStatement, verifyAttestation, keyAnchorBytes, publicAttestationKeys, KEY_ANCHOR_PREFIX } from './attest.js'
 import { createSettlement } from './settlement.js'
@@ -118,7 +118,7 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
 
   const settlement = keys ? createSettlement({store, chain, audit, reg, resolve, keys, solana, evm, aa, baseSettlement, quote, catalog, settlementKeys,
     accountBadge: account => registry.accountBadge(account, {resolve, owned: reg.agentsOwnedBy ?? (async () => [])}),
-    anchorLater: reason => background(anchorNow(reason).catch(() => {})), pltTransfer: pltTransferFromNode}) : null
+    anchorLater: reason => background(anchorNow(reason).catch(() => {})), pltTransfer: pltTransferFromNode, attest}) : null
   const needSettlement = () => { if (!settlement) throw new HttpError(503, 'settlement_disabled', 'No attestation seed configured on this deployment'); return settlement }
 
   const api = {
@@ -412,7 +412,7 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
     async zkRequest({purpose = 'merchant-settlement'}, {ip} = {}) {
       if (!zk) throw new HttpError(503, 'zk_unavailable', 'Verify & Access module not loaded')
       if (!sponsor) throw new HttpError(503, 'zk_unavailable', 'No verifier account configured to anchor requests')
-      if (ip && store.hit('zk:' + ip, 3600) > 5) throw new HttpError(429, 'rate_limited', 'Too many verification requests')
+      if (ip && store.hit('zk:' + ip, 3600) > 12) throw new HttpError(429, 'rate_limited', 'Too many verification requests')
       const draft = zk.buildRequestDraft({purpose, resource: publicUrl})
       const {txHash} = await registerData({chain, sender: sponsor.address, signer: sponsor.signer, data: draft.anchor})
       const fin = await chain.waitFinal(txHash, 90000)
@@ -443,7 +443,7 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
       if (!zk?.demoPresentation) throw new HttpError(503, 'zk_unavailable', 'Verify & Access module not loaded')
       const stored = store.one("SELECT v FROM settings WHERE k='zk_demo_holder'")
       if (!stored) throw new HttpError(503, 'demo_holder_unavailable', 'No demo identity configured on this deployment')
-      if (ip && store.hit('zk-demo:' + ip, 3600) > 6) throw new HttpError(429, 'rate_limited', 'Too many demo proofs; try again later')
+      if (ip && store.hit('zk-demo:' + ip, 3600) > 12) throw new HttpError(429, 'rate_limited', 'Too many demo proofs; try again later')
       const row = store.one('SELECT * FROM zk_sessions WHERE id=?', sessionId)
       if (!row) throw new HttpError(404, 'unknown_session', 'Unknown verification session')
       if (row.status !== 'PENDING' || Number(row.expires) < nowSeconds()) throw new HttpError(409, 'session_closed', 'Session is not pending')
@@ -528,6 +528,7 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
     getSettlement: id => needSettlement().get(id),
     listSettlements: () => needSettlement().list(),
     verifySettlement: id => needSettlement().verify(id, checkAttestation),
+    confirmSettlement: id => needSettlement().confirm(id),
 
     // ---- Ecosystem interop -----------------------------------------------------------------------
     async checkSeller({url, method = 'GET', body} = {}, {ip} = {}) {
@@ -562,9 +563,11 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
     if (path === '/api/settlements' && method === 'GET') return json(api.listSettlements())
     if ((m = path.match(/^\/api\/settlements\/gates\/(DP-[0-9a-f-]{36})$/))) return json(await api.settlementGates(m[1]))
     if ((m = path.match(/^\/api\/settlements\/((?:DS|DP)-[0-9a-f-]{36})\/verify$/))) return json(await api.verifySettlement(m[1]))
+    if ((m = path.match(/^\/api\/settlements\/((?:DS|DP)-[0-9a-f-]{36})\/confirm$/)) && method === 'POST') return json(await api.confirmSettlement(m[1]))
     if ((m = path.match(/^\/api\/settlements\/((?:DS|DP)-[0-9a-f-]{36})$/))) return json(api.getSettlement(m[1]))
     if (path === '/api/interop/check' && method === 'POST') return json(await api.checkSeller(await body(request), {ip}))
     if (path === '/api/interop/runs') return json(api.interopRuns())
+    if (path === '/.well-known/buyer-agent-2-card.json') return new Response(buyerCard2(publicUrl), {headers: {'content-type': 'application/json', 'access-control-allow-origin': '*'}})
     if (path === '/.well-known/buyer-agent-card.json') return new Response(buyerCard(publicUrl), {headers: {'content-type': 'application/json', 'access-control-allow-origin': '*'}})
     if (path === '/.well-known/agent-card.json' || path === '/.well-known/agent.json') return new Response(api.agentCard(), {headers: {'content-type': 'application/json', 'access-control-allow-origin': '*'}})
     if (path === '/mcp') return handleMcp(request, api)

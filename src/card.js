@@ -1,6 +1,6 @@
 // A2A Agent Card served at /.well-known/agent-card.json. The bytes are deterministic for a given
 // public URL, so the card's SHA-256 can be anchored in CIS-8004 with setAgentURI and re-checked.
-import { TESTNET, DALLOPAY, BUYER } from './config.js'
+import { TESTNET, DALLOPAY, BUYER, BUYER_2 } from './config.js'
 import { badgeOf } from './registry.js'
 
 const chain = TESTNET.caip2
@@ -94,5 +94,7 @@ export function buyerCardObject(publicUrl, buyer = BUYER) {
   }
 }
 export const buyerCard = publicUrl => JSON.stringify(buyerCardObject(publicUrl), null, 2) + '\n'
+/** Card of the second buyer agent (separate identity), served at /.well-known/buyer-agent-2-card.json. */
+export const buyerCard2 = publicUrl => JSON.stringify({...buyerCardObject(publicUrl, BUYER_2), name: 'DalloPay Buyer Agent 2 (separate identity)'}, null, 2) + '\n'
 
 export const agentCard = publicUrl => JSON.stringify(agentCardObject(publicUrl), null, 2) + '\n'

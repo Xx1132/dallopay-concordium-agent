@@ -61,3 +61,11 @@ test('the deployed buyer card still hashes to what badge #1981 anchors on chain 
   const sha = createHash('sha256').update(buyerCard('https://dallopay-concordium-agent.nanna5934.workers.dev')).digest('hex')
   assert.equal(sha, 'b4fd96899095dab27bdc40535cee26ef9e944883b7bafa8dd1cf196377bdcc5a', 'card bytes changed: re-anchor badge #1981 first')
 })
+
+test('the second buyer card (agent #2008, separate identity) still hashes to what its badge anchors on chain (setAgentURI 2ef46b5d)', async () => {
+  const { buyerCard2 } = await import('../src/card.js')
+  const { createHash } = await import('node:crypto')
+  const { ANCHORED_CARD, BUYER_2 } = await import('../src/config.js')
+  assert.equal(createHash('sha256').update(buyerCard2(ANCHORED_CARD.publicUrl)).digest('hex'), 'ee8b6e8f1c3a7ec229d3e357cd50f03deb2efcb34beabb378549f76d5eda5400')
+  assert.equal(BUYER_2.agentId, 2008)
+})

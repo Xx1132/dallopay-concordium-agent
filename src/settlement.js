@@ -28,7 +28,7 @@ const check = (id, label, pass, detail) => ({id, label, pass: !!pass, detail})
 export const SETTLEMENT_SCHEMA = `CREATE TABLE IF NOT EXISTS settlements (
   id TEXT PRIMARY KEY, invoice TEXT NOT NULL UNIQUE, status TEXT NOT NULL, receipt TEXT, attestation TEXT, created INTEGER NOT NULL)`
 
-export function createSettlement({store, chain, audit, reg, resolve, keys, solana, evm, aa, baseSettlement, quote, catalog, settlementKeys, accountBadge, anchorLater, pltTransfer}) {
+export function createSettlement({store, chain, audit, reg, resolve, keys, solana, evm, aa, baseSettlement, quote, catalog, settlementKeys, accountBadge, anchorLater, pltTransfer, attest}) {
   store.sql.all(SETTLEMENT_SCHEMA)
 
   async function gates(inv) {
@@ -59,36 +59,26 @@ export function createSettlement({store, chain, audit, reg, resolve, keys, solan
   async function solanaLeg(memo, units, relayBlockhash) {
     const to = solanaAddress(settlementKeys.solana)
     const leg = {network: SOLANA_DEVNET.caip2, chain: 'Solana devnet', address: to, addressExplorer: SOLANA_DEVNET.addressExplorer(to), asset: 'SOL', unit: 'lamports', amount: units.toString(), memo, from: keys.solana.address, dallopayAssetId: 'solana:sol'}
-    // One request at a time: public devnet nodes rate-limit bursts.
-    let balance, destBalance, rentMin, blockhash
+    if (units <= 0n) return {...leg, status: 'skipped', reason: 'the invoice value rounds to 0 lamports at the quote'}
+    // A recent blockhash: the caller's (read from devnet in the browser) or one this server can get.
+    // A wrong blockhash only makes the transaction invalid.
+    const blockhash = relayBlockhash ?? await solana.blockhash()
+    // Sign first. The transaction id is this signature, so the receipt names the transfer whatever happens next.
+    const signed = signTransfer({secret: keys.solana.secret, publicKey: keys.solana.publicKey, to, lamports: units, memo, recentBlockhash: blockhash})
+    const out = {...leg, status: 'signed_for_relay', txHash: signed.signature, explorerUrl: SOLANA_DEVNET.explorer(signed.signature), signedTransactionBase64: btoa(String.fromCharCode(...signed.tx)),
+      relay: 'Anyone can submit these bytes with Solana sendTransaction (base64); submitting twice is harmless. The transaction id is the agent\u2019s signature, fixed before broadcast.'}
+    // Best effort from this server: public devnet nodes often refuse or rate-limit Cloudflare addresses.
+    // Whatever fails here, the leg keeps its transaction id and stays signed_for_relay until someone reads it back.
     try {
-      balance = await solana.balance(keys.solana.address)
-      destBalance = await solana.balance(to)
-      rentMin = BigInt(await solana.call('getMinimumBalanceForRentExemption', [0]))
-      blockhash = await solana.blockhash()
-    } catch (error) {
-      // Public devnet RPC refuses Cloudflare Worker addresses. The agent still signs the transfer (its
-      // transaction id is that signature) over a recent blockhash the caller read from devnet, and anyone
-      // can relay it; the chain then shows whether it landed. A wrong blockhash only makes it invalid.
-      if (!relayBlockhash) throw error
-      const signed = signTransfer({secret: keys.solana.secret, publicKey: keys.solana.publicKey, to, lamports: units, memo, recentBlockhash: relayBlockhash})
-      return {...leg, status: 'signed_for_relay', txHash: signed.signature, explorerUrl: SOLANA_DEVNET.explorer(signed.signature), signedTransactionBase64: btoa(String.fromCharCode(...signed.tx)),
-        relay: 'Submit with Solana sendTransaction (base64); the transaction id is the agent’s signature, fixed before broadcast', workerRpc: error.message.slice(0, 160)}
-    }
-    // A new Solana account must receive at least the rent-exempt minimum on its first transfer.
-    let lamports = units
-    if (destBalance === 0n && lamports < rentMin) { lamports = rentMin; leg.rentTopUp = `first transfer to a new account: ${rentMin} lamports (rent-exempt minimum)` }
-    leg.amount = lamports.toString()
-    const signed = signTransfer({secret: keys.solana.secret, publicKey: keys.solana.publicKey, to, lamports, memo, recentBlockhash: blockhash})
-    if (balance < lamports + 10_000n) {
-      return {...leg, status: 'signed_not_broadcast', signature: signed.signature, signedTransactionBase64: btoa(String.fromCharCode(...signed.tx)),
-        reason: `settlement treasury ${keys.solana.address} holds ${balance} lamports on devnet; the signed transfer was not broadcast`}
-    }
-    const signature = await solana.send(signed.tx)
-    const fin = await solana.waitFinalized(signature, 75000)
-    const read = fin.status === 'finalized' ? await solana.readTransfer(signature) : null
-    const matches = !!read && read.success && read.to === to && read.from === keys.solana.address && read.lamports === lamports.toString() && read.memo === memo
-    return {...leg, status: matches ? 'settled' : (fin.status === 'failed' ? 'failed' : 'submitted'), txHash: signature, explorerUrl: SOLANA_DEVNET.explorer(signature), slot: fin.slot, readBack: read, matches}
+      await solana.send(signed.tx)
+      out.broadcastBy = 'agent'
+      const fin = await solana.waitFinalized(signed.signature, 30000)
+      if (fin.status === 'failed') return {...out, status: 'failed', onChainError: fin.err ?? null}
+      const read = fin.status === 'finalized' ? await solana.readTransfer(signed.signature) : null
+      if (read && read.success && read.to === to && read.from === keys.solana.address && read.lamports === units.toString() && read.memo === memo) return {...out, status: 'settled', slot: fin.slot, readBack: read, matches: true}
+      out.note = 'submitted by the agent; this server has not read its finality back yet'
+    } catch (error) { out.workerRpc = error.message.slice(0, 160) }
+    return out
   }
 
   async function baseLeg(memo, amount) {
@@ -105,7 +95,10 @@ export function createSettlement({store, chain, audit, reg, resolve, keys, solan
     return {...leg, status: matches ? 'settled' : 'failed', txHash: r.txHash, explorerUrl: BASE_SEPOLIA.explorer(r.txHash), block: r.block, userOpHash: r.userOpHash, paymaster: r.paymaster, bundler: r.bundler, readBack: read, matches}
   }
 
-  const view = row => row && {id: row.id, invoice: row.invoice, status: row.status, receipt: JSON.parse(row.receipt), attestation: row.attestation ? JSON.parse(row.attestation) : null, created: Number(row.created)}
+  // A relayed leg is confirmed afterwards: the agent reads it back from the chain and signs what it saw.
+  const confirmationOf = id => { const r = store.one('SELECT body FROM attestations WHERE subject=?', 'settlement-confirmed:' + id); return r ? JSON.parse(r.body) : null }
+  const view = row => row && {id: row.id, invoice: row.invoice, status: row.status, receipt: JSON.parse(row.receipt), attestation: row.attestation ? JSON.parse(row.attestation) : null,
+    relayConfirmation: confirmationOf(row.id), created: Number(row.created)}
 
   return {
     gates: async invoiceId => {
@@ -121,7 +114,7 @@ export function createSettlement({store, chain, audit, reg, resolve, keys, solan
       const done = store.one('SELECT * FROM settlements WHERE invoice=?', invoiceId)
       if (done) return {...view(done), reused: true}
       if (solanaBlockhash != null) { try { solanaKey(String(solanaBlockhash)) } catch { throw new HttpError(400, 'invalid_blockhash', 'solanaBlockhash must be a base58 Solana blockhash') } }
-      if (ip && store.hit('settle:' + ip, 3600) > 6) throw new HttpError(429, 'rate_limited', 'Too many settlements from this address; try again later')
+      if (ip && store.hit('settle:' + ip, 3600) > 12) throw new HttpError(429, 'rate_limited', 'Too many settlements from this address; try again later')
       if (store.hit('settle-day', 86400) > 60) throw new HttpError(429, 'rate_limited', 'Daily settlement budget reached')
       const g = await gates(inv)
       if (!g.ok) {
@@ -173,6 +166,24 @@ export function createSettlement({store, chain, audit, reg, resolve, keys, solan
       return view(row)
     },
     list: () => store.sql.all('SELECT * FROM settlements ORDER BY created DESC LIMIT 20').map(view),
+
+    /** After anyone relayed the agent-signed Solana transfer: read it back and sign the confirmation. */
+    async confirm(id) {
+      const s = this.get(id)
+      if (s.relayConfirmation) return {...s, reused: true}
+      const leg = (s.receipt.destinations ?? []).find(l => l.status === 'signed_for_relay')
+      if (!leg) throw new HttpError(409, 'nothing_to_confirm', 'This settlement has no relayed leg')
+      let read
+      try { read = await solana.readTransfer(leg.txHash) } catch (e) { throw new HttpError(503, 'solana_unreachable', 'No Solana devnet node answered this server just now; the transfer can still be read from any node: ' + e.message.slice(0, 120)) }
+      if (!read) throw new HttpError(409, 'not_on_chain', 'That transaction is not finalized on Solana devnet (not relayed yet)')
+      const matches = read.success && read.to === leg.address && read.from === leg.from && read.lamports === leg.amount && read.memo === leg.memo
+      if (!matches) throw new HttpError(409, 'relay_mismatch', 'The transaction on chain does not match the signed leg', {readBack: read})
+      attest('settlement-confirmed:' + s.id, {type: 'dallopay.settlement-relay-confirmation.v1', receiptId: s.id, network: leg.network, txHash: leg.txHash, slot: read.slot, to: read.to, lamports: read.lamports, memo: read.memo, finalized: true})
+      store.sql.all("UPDATE settlements SET status='SETTLED' WHERE id=?", s.id)
+      await audit.append('settlement.relay_confirmed', {settlement: s.id, chain: leg.chain, tx: leg.txHash, slot: read.slot})
+      anchorLater?.('settlement.relay_confirmed')
+      return this.get(s.id)
+    },
 
     /** Re-check a settlement from the chains: each leg read back, and the receipt signatures. */
     async verify(id, verifyAttestation) {

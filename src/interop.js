@@ -1,8 +1,8 @@
-// Ecosystem interop: DalloPay's buyer agent (#1981) runs its Pre-flight Guard against another team's
+// Ecosystem interop: DalloPay's buyer agent runs its Pre-flight Guard against another team's
 // live x402 seller before it would sign anything. The guard reads only public data: the seller's 402
 // answer, its agent card, the CIS-8004 registry and the agent card hash. It never pays from here.
 // Fail-closed: any check it cannot complete is a refusal.
-import { TESTNET } from './config.js'
+import { TESTNET, BUYER_2 } from './config.js'
 import { checkMandate, DEFAULT_MANDATE } from './mandate.js'
 import { badgeOf } from './registry.js'
 import { headers as x402h } from './x402.js'
@@ -76,7 +76,7 @@ export async function guardSeller(input, {method = 'GET', body, sender, mandate 
   const identityFailed = checks.find(c => !c.pass && !c.id.startsWith('mandate_'))
   return {url: url.href, method, verdict: failed ? 'BLOCK' : 'PASS', identity: identityFailed ? 'REFUSED' : 'VERIFIED',
     budget: checks.some(c => c.id.startsWith('mandate_') && !c.pass) ? 'OVER_MANDATE' : 'WITHIN_MANDATE', code: failed ? 'guard_' + failed.id : null, reason: failed?.label ?? null,
-    checkedAt: new Date().toISOString(), buyer: {agentId: 1981, account: sender}, agent,
+    checkedAt: new Date().toISOString(), buyer: {agentId: BUYER_2.agentId, account: sender}, agent,
     requirements: requirements && {scheme: requirements.scheme, network: requirements.network, asset: requirements.asset, amount: requirements.amount, payTo: requirements.payTo, feePayer: requirements.extra?.feePayer ?? null, maxTimeoutSeconds: requirements.maxTimeoutSeconds},
     checks}
 }
