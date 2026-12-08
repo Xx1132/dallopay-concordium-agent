@@ -24,6 +24,9 @@ CREATE TABLE IF NOT EXISTS zk_sessions (
 );
 CREATE TABLE IF NOT EXISTS counters (k TEXT PRIMARY KEY, n INTEGER NOT NULL, window INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL, updated INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS payment_proofs (
+  k TEXT PRIMARY KEY, invoice TEXT NOT NULL, method TEXT NOT NULL, tx_hash TEXT, payer TEXT, recorded INTEGER NOT NULL
+);
 `
 
 export function sqliteAdapter(db) {
@@ -36,6 +39,9 @@ export function createStore(sql) {
   // Added after the first deployment: existing Durable Object tables get the column here.
   try { sql.all('ALTER TABLE invoices ADD COLUMN buyer_badge INTEGER NOT NULL DEFAULT 0') } catch {}
   const one = (q, ...p) => sql.all(q, ...p)[0] ?? null
+  // Anti-replay ledger: every transaction that settled an invoice before the ledger existed is in it too.
+  sql.all("INSERT OR IGNORE INTO payment_proofs(k,invoice,method,tx_hash,payer,recorded) SELECT 'tx:'||tx_hash, id, 'recorded-before-ledger', tx_hash, payer, COALESCE(settled, created) FROM invoices WHERE tx_hash IS NOT NULL")
+  const proofRow = r => r && {key: r.k, invoice: r.invoice, method: r.method, txHash: r.tx_hash, payer: r.payer, recorded: Number(r.recorded)}
   return {
     sql, one,
     insertInvoice(i) {
@@ -68,6 +74,19 @@ export function createStore(sql) {
       return sql.all(`UPDATE invoices SET status='PAID', payer=?, tx_hash=?, block=?, settled=? WHERE id=? AND status='SETTLING' RETURNING id`,
         payer, txHash, block, settled, id).length === 1
     },
+    // ---- Anti-replay ledger -------------------------------------------------------------------
+    // One row per payment proof that has settled (or is settling) an invoice: 'tx:<hash>' for a
+    // transaction hash, 'nonce:<sender>:<n>' for a signed sponsored transaction (an account nonce can
+    // be spent once on Concordium). The primary key makes a second use impossible, whatever the route.
+    proof: key => proofRow(one('SELECT * FROM payment_proofs WHERE k=?', key)),
+    /** Claim every key for one invoice, or none: returns the row that already holds one of them. */
+    claimProofs(keys, {invoice, method, txHash = null, payer = null, now = Math.floor(Date.now() / 1000)}) {
+      for (const k of keys) { const held = one('SELECT * FROM payment_proofs WHERE k=?', k); if (held && held.invoice !== invoice) return proofRow(held) }
+      for (const k of keys) sql.all('INSERT INTO payment_proofs(k,invoice,method,tx_hash,payer,recorded) VALUES (?,?,?,?,?,?) ON CONFLICT(k) DO NOTHING', k, invoice, method, txHash, payer, now)
+      return null
+    },
+    releaseProofs(keys, invoice) { for (const k of keys) sql.all('DELETE FROM payment_proofs WHERE k=? AND invoice=?', k, invoice) },
+    proofCount: () => Number(one('SELECT COUNT(*) AS n FROM payment_proofs').n),
     /** Fixed-window counter used for demo rate limits. */
     hit(key, windowSeconds, now = Math.floor(Date.now() / 1000)) {
       const window = now - (now % windowSeconds)

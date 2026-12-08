@@ -2,6 +2,7 @@
 //   AGENT_URL=https://… node scripts/smoke-live.mjs
 import { createHash } from 'node:crypto'
 import { ANCHORED_CARD, DALLOPAY, TESTNET } from '../src/config.js'
+import { verifyBundle } from './verify-audit.mjs'
 
 const base = (process.env.AGENT_URL ?? ANCHORED_CARD.publicUrl).replace(/\/$/, '')
 const results = []
@@ -68,6 +69,25 @@ await check('badge_kill_switch', async () => {
   const gate = k.pending?.gates?.find(g => g.id === 'seller_badge')
   if (k.state === 'tripped' && (gate?.pass !== false || !k.lastRun?.settlement?.blocked)) throw Error('a revoked seller is not refused')
   return {state: k.state, agent: k.canary.agentId, status: k.canary.status, sellerGate: gate?.pass, revokeTx: k.canary.revokeTx}
+})
+// The three lights of the header strip. The badge and the Concordium node must be up; the relayer state is reported.
+await check('live_health_strip', async () => {
+  const h = await (await get('/api/health')).json()
+  if (!h.badge?.ok) throw Error('badge light is not green: ' + (h.badge?.error ?? h.badge?.status))
+  if (!h.rpc?.ok) throw Error('Concordium node light is not green: ' + h.rpc?.error)
+  return {badge: h.badge.label, rpcMs: h.rpc.ms, relayer: h.relayer.state}
+})
+// The Art. 12 evidence bundle, checked by the outside verifier (hash chain, Merkle root, signatures, newest anchors on chain).
+await check('audit_evidence_bundle', async () => {
+  const bundle = await (await get('/api/audit/export?download=0')).json()
+  const v = await verifyBundle(bundle, {chainAnchors: 3})
+  if (!v.ok) throw Error('bundle does not verify: ' + v.checks.filter(c => !c.pass).map(c => c.label).join('; ').slice(0, 300))
+  return {entries: bundle.log.count, anchors: bundle.anchors.count, coveredThroughSeq: bundle.anchors.coveredThroughSeq, checks: v.checks.length}
+})
+await check('replay_ledger', async () => {
+  const s = await (await get('/api/status')).json()
+  if (!(s.replayLedger?.proofs > 0)) throw Error('the replay ledger is empty')
+  return s.replayLedger
 })
 await check('settlements_listed', async () => (await (await get('/api/settlements')).json()).length)
 for (const r of results) console.log(`${r.pass ? 'PASS' : 'FAIL'} ${r.id} ${JSON.stringify(r.detail)}`)

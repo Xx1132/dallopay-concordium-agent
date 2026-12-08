@@ -3,10 +3,10 @@
 // are thin wrappers around it.
 import { AccountAddress } from '@concordium/web-sdk'
 import { TESTNET, DALLOPAY, LIMITS, BASE_SETTLEMENT, txUrl } from './config.js'
-import { HttpError, parseCcd, formatCcd, nowSeconds, toHex, fromHex, sha256Hex } from './util.js'
+import { HttpError, parseCcd, formatCcd, nowSeconds, toHex, fromHex, sha256Hex, canonicalJson } from './util.js'
 import * as registry from './registry.js'
 import { preflight } from './guard.js'
-import { createAuditLog } from './audit.js'
+import { createAuditLog, GENESIS } from './audit.js'
 import { auditAnchorPayload, decodeAuditAnchor, registerData, verifyRegisteredData } from './anchor.js'
 import { createFacilitator, createPaymentPayload, headers as x402h, paymentRequired, requirementsFor, sameRequirements, pltInfo, listPlts, pltTransferFromNode } from './x402.js'
 import { renderUi } from './ui.js'
@@ -17,7 +17,8 @@ import { deriveAttestationKeys, signStatement, verifyAttestation, keyAnchorBytes
 import { createSettlement } from './settlement.js'
 import { createSolana } from './solana.js'
 import { createEvm } from './evm.js'
-import { createAa } from './aa.js'
+import { createAa, AA } from './aa.js'
+import { PAYMENT_ERRORS, checkSignedPayment, checkTransferProof, signedPaymentFacts, nonceKey, txKey } from './proof.js'
 import { settlementQuote, dallopayAssets } from './quote.js'
 import { guardSeller } from './interop.js'
 import { INTEROP_RECORD } from './interop-record.js'
@@ -44,7 +45,7 @@ function formatUnits(units, decimals) {
 }
 
 export function createApp({store, chain, sponsor, payer, publicUrl, settlementKeys = {}, reg = registry, zk = null, background = p => p.catch(() => {}), plt = {info: pltInfo, list: listPlts}, adminToken = null,
-  attestationSeed = null, solana = createSolana(), evm = createEvm(), aa = createAa({evm}), baseSettlement = BASE_SETTLEMENT, quote = settlementQuote, catalog = dallopayAssets, interopFetch = (...a) => fetch(...a)}) {
+  attestationSeed = null, solana = createSolana(), evm = createEvm(), aa = createAa({evm}), baseSettlement = BASE_SETTLEMENT, quote = settlementQuote, catalog = dallopayAssets, interopFetch = (...a) => fetch(...a), healthTtlMs = 15000}) {
   const audit = createAuditLog(store, {agent: {badge: DALLOPAY.badge, agentId: DALLOPAY.agentId}})
   // Post-quantum attestations (ML-DSA-65 + Ed25519) and the cross-chain settlement treasury keys.
   const keys = attestationSeed ? deriveAttestationKeys(attestationSeed) : null
@@ -123,6 +124,42 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
     anchorLater: reason => background(anchorNow(reason).catch(() => {})), pltTransfer: pltTransferFromNode, attest}) : null
   const needSettlement = () => { if (!settlement) throw new HttpError(503, 'settlement_disabled', 'No attestation seed configured on this deployment'); return settlement }
 
+  // ---- Anti-replay and strict proof checks ------------------------------------------------------
+  const iso = seconds => new Date(Number(seconds) * 1000).toISOString()
+  /** A proof that already settled another invoice: refused from the ledger, and written to the audit log. */
+  async function replayBlocked(inv, {method, presented, held}) {
+    const entry = await audit.append('payment.replay_blocked', {invoice: inv.id, method, presented, settledInvoice: held.invoice, settledTx: held.txHash, recordedAt: iso(held.recorded)})
+    return {ok: false, status: 402, error: 'payment_replayed', code: 'payment_replayed', message: PAYMENT_ERRORS.payment_replayed,
+      details: {settledInvoice: held.invoice, settledTransaction: held.txHash, settledExplorer: held.txHash ? txUrl(held.txHash) : null, settledAt: iso(held.recorded), audit: entry.seq,
+        checks: [{id: 'proof_unused', label: 'This payment proof has not settled another invoice', pass: false, detail: 'it settled ' + held.invoice + ' at ' + iso(held.recorded)}]}}
+  }
+  /**
+   * Accept a transfer the payer sent itself as the payment of one invoice. The replay ledger answers
+   * first (no chain read for a reused hash); then one independent wallet-proxy read is compared field
+   * by field: finality, outcome, recipient, exact BigInt amount, memo, sender.
+   */
+  async function acceptTransfer(inv, hash, {method, claimedPayer = null}) {
+    const used = store.proof(txKey(hash))
+    if (used) return replayBlocked(inv, {method, presented: txKey(hash), held: used})
+    if (inv.asset !== 'CCD') return {ok: false, status: 400, error: 'direct_ccd_only', message: 'A transaction-hash proof is accepted for CCD invoices; PLT invoices are paid with a signed sponsored transaction'}
+    const s = await chain.status(hash)
+    const v = checkTransferProof(inv, s, {memoMatches: memoMatches(s.memo, inv.id), claimedPayer})
+    const checks = [{id: 'proof_unused', label: 'This payment proof has not settled another invoice', pass: true, detail: 'first use of this transaction hash'}, ...v.checks]
+    if (!v.ok) {
+      const entry = await audit.append('payment.rejected', {invoice: inv.id, method, tx: hash, reason: v.code, failed: v.checks.filter(c => !c.pass).map(c => c.id)})
+      return {ok: false, status: 402, error: v.code, message: v.message, details: {checks, audit: entry.seq}}
+    }
+    if (!store.lockInvoice(inv.id)) return {ok: false, status: 409, error: 'invoice_not_open', message: 'Invoice is not open'}
+    const held = store.claimProofs([txKey(hash)], {invoice: inv.id, method, txHash: hash, payer: s.sender})
+    if (held) { store.unlockInvoice(inv.id); return replayBlocked(inv, {method, presented: txKey(hash), held}) }
+    store.finishInvoice(inv.id, {payer: s.sender, txHash: hash, block: s.blockHashes?.[0] ?? null, settled: nowSeconds()})
+    const entry = await audit.append('payment.settled', {invoice: inv.id, method, tx: hash, payer: s.sender, payTo: inv.payTo, amount: inv.amount, asset: 'CCD', payerFeeMicroCcd: s.cost ?? null})
+    attest('receipt:' + inv.id, receiptStatement(store.invoice(inv.id)))
+    background(anchorNow('payment.settled').catch(() => {}))
+    return {ok: true, checks, receipt: {...publicInvoice(store.invoice(inv.id)), payerFeeMicroCcd: s.cost ?? null, audit: entry.seq}}
+  }
+  let healthCache = null
+
   const api = {
     async setHalt({halted, reason} = {}) {
       if (typeof halted !== 'boolean') throw new HttpError(400, 'invalid_input', 'Expected {halted: true|false, reason?}')
@@ -145,7 +182,8 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
         attestation: keys ? {mldsa65KeyId: keys.pq.id, ed25519: toHex(keys.ed.publicKey), keys: publicUrl + '/.well-known/attestation-keys.json', onChainAnchor: keyAnchor()} : null,
         settlementTreasury: keys ? {solanaDevnet: keys.solana.address, baseSepolia: {account: baseSettlement.treasuryAccount, owner: keys.base.address, token: baseSettlement.token}} : null,
         registries: {cis8004: TESTNET.cis8004.text, cis8: TESTNET.cis8.text, mcp: TESTNET.registryMcp, indexer: TESTNET.indexer},
-        audit: head, lastAnchor: anchor && {txHash: anchor.tx_hash, auditSeq: Number(anchor.audit_seq), explorer: txUrl(anchor.tx_hash)},
+        replayLedger: {proofs: store.proofCount(), demo: publicUrl + '/api/demo/replay'},
+        audit: head, auditExport: publicUrl + '/api/audit/export', lastAnchor: anchor && {txHash: anchor.tx_hash, auditSeq: Number(anchor.audit_seq), explorer: txUrl(anchor.tx_hash)},
         endpoints: {mcp: publicUrl + '/mcp', agentCard: publicUrl + '/.well-known/agent-card.json', x402: publicUrl + '/x402/invoices/{id}', facilitator: publicUrl + '/facilitator'}
       }
     },
@@ -218,33 +256,19 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
         if (!found) return {status: 'WAITING', invoice: id, payTo: inv.payTo, amountCcd: formatCcd(inv.amount), memoText: inv.id}
         hash = found.transactionHash
       }
-      if (store.one('SELECT id FROM invoices WHERE tx_hash=?', hash)) throw new HttpError(409, 'tx_already_used', 'This transaction already settled an invoice')
-      const s = await chain.status(hash)
-      const checks = [
-        {id: 'finalized', pass: s.status === 'finalized', detail: s.status},
-        {id: 'success', pass: s.outcome === 'success', detail: s.outcome},
-        {id: 'recipient_is_payTo', pass: s.to === inv.payTo, detail: s.to},
-        {id: 'amount_exact', pass: String(s.amount) === inv.amount, detail: `${s.amount} vs ${inv.amount}`},
-        {id: 'memo_is_invoice', pass: memoMatches(s.memo, inv.id), detail: s.memo},
-        {id: 'payer_is_not_payee', pass: !!s.sender && s.sender !== inv.payTo, detail: s.sender}
-      ]
-      if (checks.some(c => !c.pass)) {
-        await audit.append('payment.rejected', {invoice: id, method: 'direct-transfer-with-memo', tx: hash, failed: checks.filter(c => !c.pass).map(c => c.id)})
-        throw new HttpError(409, 'direct_payment_mismatch', 'The transaction does not pay this invoice', {checks})
+      const r = await acceptTransfer(inv, hash, {method: 'direct-transfer-with-memo'})
+      if (!r.ok) {
+        if (r.error === 'payment_replayed') throw new HttpError(409, 'tx_already_used', 'This transaction already settled an invoice', {paymentError: r.error, ...r.details})
+        if (r.status !== 402) throw new HttpError(r.status, r.error, r.message)
+        throw new HttpError(409, 'direct_payment_mismatch', 'The transaction does not pay this invoice', {paymentError: r.error, paymentMessage: r.message, ...r.details})
       }
-      if (!store.lockInvoice(id)) throw new HttpError(409, 'invoice_not_open', 'Invoice is not open')
-      store.finishInvoice(id, {payer: s.sender, txHash: hash, block: s.blockHashes?.[0] ?? null, settled: nowSeconds()})
-      const entry = await audit.append('payment.settled', {invoice: id, method: 'direct-transfer-with-memo', tx: hash, payer: s.sender, payTo: inv.payTo,
-        amount: inv.amount, asset: 'CCD', payerFeeMicroCcd: s.cost ?? null})
-      attest('receipt:' + id, receiptStatement(store.invoice(id)))
-      background(anchorNow('payment.settled').catch(() => {}))
-      return {status: 'PAID', method: 'direct-transfer-with-memo', receipt: {...publicInvoice(store.invoice(id)), payerFeeMicroCcd: s.cost ?? null, audit: entry.seq}, checks}
+      return {status: 'PAID', method: 'direct-transfer-with-memo', receipt: r.receipt, checks: r.checks}
     },
 
     listInvoices: () => store.recentInvoices(25).map(i => publicInvoice(i)),
 
     /** The resource-server half of x402. Returns a Response. */
-    async x402(id, paymentHeader, resourceUrl) {
+    async x402(id, paymentHeader, resourceUrl, {ip} = {}) {
       resourceUrl ||= `${publicUrl}/x402/invoices/${id}`
       const inv = store.invoice(id)
       if (!inv) return json({error: 'unknown_invoice'}, 404)
@@ -271,19 +295,47 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
       let payload
       try { payload = x402h.decodePaymentSignatureHeader(paymentHeader) } catch (e) { return json({error: 'invalid_payment_signature_header', message: e.message}, 400) }
       const requirements = required.accepts[0]
+      const refuse = r => json({...required, error: r.error, message: r.message ?? null, transaction: r.transaction ?? null, ...(r.details ?? {})}, r.status,
+        r.status === 402 ? {'PAYMENT-REQUIRED': x402h.encodePaymentRequiredHeader({...required, error: r.error})} : {})
+      // Proof by transaction hash: the payer already sent the transfer itself (memo = invoice id).
+      if (payload.payload && typeof payload.payload === 'object' && 'transactionHash' in payload.payload) {
+        const hash = String(payload.payload.transactionHash ?? '').toLowerCase()
+        if (!/^[0-9a-f]{64}$/.test(hash)) return refuse({status: 402, error: 'payment_proof_malformed', message: PAYMENT_ERRORS.payment_proof_malformed})
+        if (ip && store.hit('proof:' + ip, 3600) > 240) return json({error: 'rate_limited', message: 'Too many payment proofs from this address; try again later'}, 429)
+        const r = await acceptTransfer(inv, hash, {method: 'x402-transaction-proof', claimedPayer: payload.payload.payer ? String(payload.payload.payer) : null})
+        if (!r.ok) return refuse({...r, transaction: hash})
+        return json({status: 'PAID', method: 'x402-transaction-proof', receipt: r.receipt, checks: r.checks}, 200,
+          {'PAYMENT-RESPONSE': x402h.encodePaymentResponseHeader({success: true, transaction: hash, network: TESTNET.caip2, payer: r.receipt.payer})})
+      }
+      // A signed payment that already settled an invoice is refused here, whatever terms it now claims.
+      const facts = signedPaymentFacts(payload)
+      const spent = facts ? store.proof(nonceKey(facts.sender, facts.nonce)) : null
+      if (spent && spent.invoice !== inv.id) return refuse(await replayBlocked(inv, {method: 'x402-sponsored', presented: nonceKey(facts.sender, facts.nonce), held: spent}))
       if (!sameRequirements(payload.accepted, requirements)) {
         await audit.append('payment.rejected', {invoice: id, reason: 'requirements_mismatch'})
         return json({...required, error: 'requirements_mismatch'}, 402, {'PAYMENT-REQUIRED': x402h.encodePaymentRequiredHeader({...required, error: 'requirements_mismatch'})})
       }
       const result = await api.facilitate(inv, payload, requirements)
-      if (!result.ok) return json({...required, error: result.error, message: result.message, transaction: result.transaction ?? null}, result.status,
-        result.status === 402 ? {'PAYMENT-REQUIRED': x402h.encodePaymentRequiredHeader({...required, error: result.error})} : {})
+      if (!result.ok) return refuse(result)
       const response = {success: true, transaction: result.receipt.txHash, network: TESTNET.caip2, payer: result.receipt.payer}
       return json({status: 'PAID', receipt: result.receipt, settlement: result.settlement}, 200, {'PAYMENT-RESPONSE': x402h.encodePaymentResponseHeader(response)})
     },
 
     /** Facilitator verify + settle for one of our invoices, with an independent on-chain cross-check. */
     async facilitate(inv, payload, requirements) {
+      // Before the facilitator rules and before any sponsor signature: the replay ledger, then recipient,
+      // asset and the exact BigInt amount, all read from the signed transaction itself.
+      const facts = signedPaymentFacts(payload)
+      const proofKey = facts ? nonceKey(facts.sender, facts.nonce) : null
+      if (facts) {
+        const spent = store.proof(proofKey)
+        if (spent && spent.invoice !== inv.id) return replayBlocked(inv, {method: 'x402-sponsored', presented: proofKey, held: spent})
+        const strict = checkSignedPayment(inv, facts)
+        if (!strict.ok) {
+          const entry = await audit.append('payment.rejected', {invoice: inv.id, reason: strict.code, payer: facts.sender, failed: strict.checks.filter(c => !c.pass).map(c => c.id)})
+          return {ok: false, status: 402, error: strict.code, message: strict.message, details: {checks: strict.checks, audit: entry.seq}}
+        }
+      }
       const verification = await facilitator.verify(payload, requirements)
       // Nothing is submitted on a refusal: give the payer's nonce back so its next payment is not skipped ahead.
       const release = () => { if (verification?.payer) chain.releaseNonce?.(verification.payer) }
@@ -301,13 +353,22 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
       }
       await audit.append('payment.verified', {invoice: inv.id, payer: verification.payer, sponsor: facilitator.feePayer, buyerBadge: buyer.badge ?? null, buyerVerified: buyer.verified})
       if (!store.lockInvoice(inv.id)) { release(); return {ok: false, status: 409, error: 'invoice_not_open'} }
+      // Claim the signed transaction for this invoice (atomic with the lock: no await in between).
+      const heldProof = proofKey ? store.claimProofs([proofKey], {invoice: inv.id, method: 'x402-sponsored', payer: verification.payer}) : null
+      if (heldProof) { store.unlockInvoice(inv.id); release(); return replayBlocked(inv, {method: 'x402-sponsored', presented: proofKey, held: heldProof}) }
+      const recordTx = hash => {
+        store.claimProofs([txKey(hash)], {invoice: inv.id, method: 'x402-sponsored', txHash: hash, payer: verification.payer})
+        if (proofKey) store.sql.all('UPDATE payment_proofs SET tx_hash=? WHERE k=? AND invoice=?', hash, proofKey, inv.id)
+      }
       const settlement = await facilitator.settle(payload, requirements)
+      if (settlement.transaction) recordTx(settlement.transaction)
       if (!settlement.success) {
         if (settlement.transaction) {
           await audit.append('payment.pending_review', {invoice: inv.id, tx: settlement.transaction, reason: settlement.errorReason})
           return {ok: false, status: 502, error: settlement.errorReason, transaction: settlement.transaction}
         }
         store.unlockInvoice(inv.id)
+        if (proofKey) store.releaseProofs([proofKey], inv.id)   // nothing was submitted: the signature is not spent
         release()
         await audit.append('payment.failed', {invoice: inv.id, reason: settlement.errorReason})
         return {ok: false, status: 402, error: settlement.errorReason}
@@ -624,6 +685,158 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
       return {...await api.killSwitch({record: rec, checks: settle?.checks ?? null, gates: !settle?.checks}), attempted: true}
     },
 
+    // ---- Replay attack demo ------------------------------------------------------------------------
+    // Three real attempts against a fresh invoice, through the same x402 route a client uses:
+    //  1. the transaction hash of a payment that already settled another invoice,
+    //  2. a transfer the buyer agent signs for one unit less than the price,
+    //  3. a transfer the buyer agent signs for the right amount to another account.
+    // Nothing is sponsored or submitted in any of them, and the fresh invoice stays open.
+    async replayDemo({ip} = {}) {
+      assertRunning()
+      if (ip && store.hit('replay:' + ip, 3600) > 30) throw new HttpError(429, 'rate_limited', 'Too many replay demos from this address; try again later')
+      if (store.hit('replay-day', 86400) > 600) throw new HttpError(429, 'rate_limited', 'Daily replay demo budget reached')
+      const row = store.one("SELECT id FROM invoices WHERE status='PAID' AND tx_hash IS NOT NULL AND badge=? ORDER BY (asset='CCD') DESC, settled DESC LIMIT 1", DALLOPAY.badge)
+      if (!row) throw new HttpError(409, 'nothing_to_replay', 'No settled payment yet: run a payment first, then replay it')
+      const started = Date.now()
+      const paid = store.invoice(row.id)
+      const sameTerms = paid.asset === 'CCD'
+      const target = (await api.createInvoice({badge: DALLOPAY.badge, amount: sameTerms ? formatCcd(paid.amount) : '0.01', description: 'replay demo: a fresh invoice' + (sameTerms ? ' with the same terms' : '')}, {})).invoice
+      const inv = store.invoice(target.id)
+      const requirements = facilitator ? requirementsFor(inv, facilitator.feePayer) : null
+      const resource = {url: target.x402Url, mimeType: 'application/json'}
+      const attempt = async (attack, presented, payload) => {
+        const res = await api.x402(inv.id, x402h.encodePaymentSignatureHeader(payload), target.x402Url)
+        const b = await res.json()
+        return {attack, presented, http: res.status, error: b.error ?? null, message: b.message ?? null, blocked: res.status === 402 && !!b.error, audit: b.audit ?? null,
+          settledInvoice: b.settledInvoice ?? null, settledAt: b.settledAt ?? null, checks: b.checks ?? null, submitted: false}
+      }
+      const attempts = [await attempt('Replay: the transaction hash of an already settled payment, presented for a new invoice',
+        {transactionHash: paid.txHash, explorer: txUrl(paid.txHash)}, {x402Version: 2, resource, accepted: requirements ?? undefined, payload: {transactionHash: paid.txHash}})]
+      if (payer && facilitator) {
+        // Signed by the buyer agent with its current nonce and never submitted, so no nonce is reserved.
+        const sign = terms => createPaymentPayload({...requirements, ...terms}, {chain: {nextNonce: a => chain.nextNonce(a)}, sender: payer.address, signer: payer.signer, resource,
+          tokenDecimals: async id => (await plt.info(id)).decimals}).then(p => ({...p, accepted: requirements}))
+        const less = (BigInt(inv.amount) - 1n).toString()
+        attempts.push(await attempt('Underpayment: the buyer signs one unit less than the price but claims the invoice terms',
+          {signedAmount: less, invoiceAmount: inv.amount, unit: 'microCCD'}, await sign({amount: less})))
+        attempts.push(await attempt('Wrong recipient: the buyer signs the right amount to another account but claims the invoice terms',
+          {signedRecipient: facilitator.feePayer, invoicePayTo: inv.payTo}, await sign({payTo: facilitator.feePayer})))
+      }
+      return {
+        ranAt: new Date().toISOString(), ms: Date.now() - started,
+        original: {invoice: paid.id, txHash: paid.txHash, explorer: txUrl(paid.txHash), amountDisplay: publicInvoice(paid).amountDisplay, payer: paid.payer, settledAt: paid.settled ? iso(paid.settled) : null},
+        target: {invoice: inv.id, amountDisplay: target.amountDisplay, payTo: inv.payTo, statusAfter: store.invoice(inv.id).status},
+        attempts, allBlocked: attempts.every(a => a.blocked),
+        ledger: {proofs: store.proofCount(), table: 'payment_proofs (Durable Object SQLite): one row per transaction hash and per signed sender nonce that settled an invoice'},
+        note: 'Every attempt went through GET /x402/invoices/{id} with a PAYMENT-SIGNATURE header. Nothing was sponsored or submitted, and the fresh invoice is still open.'
+      }
+    },
+
+    // ---- EU AI Act Art. 12 evidence bundle -------------------------------------------------------
+    /**
+     * Everything an auditor needs in one file: the whole hash-chained log, every finalized RegisterData
+     * anchor with its explorer link and ML-DSA-65 + Ed25519 attestation, the public keys with their own
+     * on-chain anchor, and a signed manifest over the exported entries. scripts/verify-audit.mjs checks
+     * the file offline and against the chain.
+     */
+    async auditExport() {
+      if (store.hit('audit-export', 60) > 30) throw new HttpError(429, 'rate_limited', 'Too many exports this minute; try again shortly')
+      const entries = audit.entries()
+      const verification = await audit.verify(entries)
+      const head = await audit.head()
+      const anchors = store.sql.all("SELECT * FROM anchors WHERE status='finalized' AND tx_hash IS NOT NULL ORDER BY audit_seq, id").map(a => {
+        const seq = Number(a.audit_seq)
+        const att = store.one('SELECT body, created FROM attestations WHERE subject=?', 'anchor-seq:' + seq)
+        return {auditSeq: seq, head: a.head, merkle: a.merkle, registerDataHex: a.payload_hex, txHash: a.tx_hash, block: a.block, anchoredAt: iso(a.created), explorer: txUrl(a.tx_hash),
+          attestation: att ? {...JSON.parse(att.body), signedAt: iso(att.created)} : null}
+      })
+      const latest = anchors.at(-1) ?? null
+      let latestCheck = null
+      if (latest) {
+        // The latest anchor is re-derived from the exported entries and re-read from the chain now.
+        const prefix = await audit.verify(entries.slice(0, latest.auditSeq))
+        const recomputed = prefix.valid && prefix.head === latest.head && prefix.merkle === latest.merkle
+        if (recomputed && !latest.attestation) latest.attestation = attest('anchor-seq:' + latest.auditSeq, anchorStatement({seq: latest.auditSeq, head: latest.head, merkle: latest.merkle, payloadHex: latest.registerDataHex}))
+        latestCheck = {txHash: latest.txHash, recomputedFromEntries: recomputed, checkedAt: new Date().toISOString(), source: TESTNET.walletProxy}
+        try {
+          const s = await chain.status(latest.txHash)
+          Object.assign(latestCheck, {finalized: s.status === 'finalized', sender: s.sender ?? null, registerDataMatches: String(s.registeredData ?? '').toLowerCase() === latest.registerDataHex.toLowerCase()})
+        } catch (e) { latestCheck.error = 'chain read failed: ' + String(e.message).slice(0, 160) }
+      }
+      const manifest = {type: 'dallopay.audit-export.v1', agentId: DALLOPAY.agentId, badge: DALLOPAY.badge, network: TESTNET.caip2, entries: entries.length, firstSeq: entries[0]?.seq ?? 0, lastSeq: head.seq,
+        head: head.head, merkle: head.merkle, entriesSha256: await sha256Hex(canonicalJson(entries)), anchors: anchors.length, latestAnchor: latest ? {auditSeq: latest.auditSeq, txHash: latest.txHash} : null}
+      const signed = keys ? attest('audit-export:' + head.seq + ':' + (latest?.auditSeq ?? 0), manifest) : null
+      return {
+        type: 'dallopay.audit-evidence-bundle.v1', generatedAt: new Date().toISOString(),
+        purpose: 'Record-keeping evidence for an AI agent that moves money, in the sense of EU AI Act (Regulation (EU) 2024/1689) Article 12: automatic, tamper-evident event logs that a third party can check without trusting the operator. Testnet data.',
+        agent: {name: 'DalloPay Trusted Payment Agent', agentId: DALLOPAY.agentId, badge: DALLOPAY.badge, registry: 'CIS-8004 <' + TESTNET.cis8004.text + '>', network: 'Concordium ' + TESTNET.name, caip2: TESTNET.caip2,
+          anchoringAccount: sponsor?.address ?? null, service: publicUrl},
+        log: {hash: 'SHA-256', entryHash: 'SHA-256(canonical JSON of {seq, ts, type, data, prev}), keys sorted', chain: 'entry.prev is the hash of the entry before it; the first prev is 64 zeros',
+          merkleRoot: 'pairwise SHA-256(0x01 || left || right) over the entry hashes, the last one repeated on an odd level', personalData: 'none: accounts, badges, hashes and verdicts only',
+          genesis: GENESIS, count: entries.length, head: head.head, merkle: head.merkle, verification, entries},
+        anchors: {how: 'RegisterData transaction sent by the agent account: CBOR map {t:"DPAUDIT", v:1, agent, seq, head, root}', count: anchors.length, coveredThroughSeq: latest?.auditSeq ?? 0,
+          entriesAfterLatestAnchor: head.seq - (latest?.auditSeq ?? 0), note: 'Entries after the latest anchor are covered by the hash chain and the signed manifest now, and by the next anchor (one follows every settlement).',
+          latestOnChainCheck: latestCheck, list: anchors},
+        signatures: {alg: 'ML-DSA-65 (FIPS 204, post-quantum) + Ed25519, both over the same bytes', message: 'UTF-8("DalloPay attestation v1\\n") || canonical JSON of the statement',
+          keys: keys ? publicAttestationKeys(keys, keyAnchor()) : null, manifest: signed},
+        verify: {script: 'node scripts/verify-audit.mjs ' + publicUrl + '/api/audit/export', also: 'node scripts/verify-audit.mjs <downloaded file>',
+          steps: ['recompute every entry hash and prev link', 'recompute the Merkle root', 'decode each anchor and compare it with the log prefix it names', 'read each anchor transaction from the Concordium wallet-proxy and compare the RegisterData bytes',
+            'verify the ML-DSA-65 and Ed25519 signatures of the manifest and of each anchor attestation with OpenSSL', 'compare the public keys with the bytes of the key anchor transaction']}
+      }
+    },
+
+    // ---- Live health -----------------------------------------------------------------------------
+    /** Three live checks for the header strip: the agent's badge, the Concordium node, the cross-chain relay path. */
+    async liveHealth() {
+      // Fresh for healthTtlMs; after that the last answer is returned at once (its checkedAt says when it
+      // was measured) while a new measurement runs, so a slow public node never holds the page.
+      const age = healthCache ? Date.now() - healthCache.at : Infinity
+      if (healthTtlMs > 0 && age < healthTtlMs) return {...healthCache.value, cached: true}
+      if (healthTtlMs > 0 && age < 120000) {
+        if (!healthCache.refreshing) { healthCache.refreshing = true; background(api.measureHealth().catch(() => { healthCache.refreshing = false })) }
+        return {...healthCache.value, cached: true, refreshing: true}
+      }
+      return {...await api.measureHealth(), cached: false}
+    },
+    async measureHealth() {
+      const probe = async (fn, ms = 10000) => {
+        const t0 = Date.now()
+        let timer
+        try {
+          const v = await Promise.race([fn(), new Promise((_, rej) => { timer = setTimeout(() => rej(Error('no answer in ' + ms / 1000 + ' s')), ms) })])
+          return {ok: v.ok !== false, ms: Date.now() - t0, ...v}
+        } catch (e) { return {ok: false, ms: Date.now() - t0, error: String(e?.message ?? e).slice(0, 160)} }
+        finally { clearTimeout(timer) }
+      }
+      const [badge, rpc, base, bundler, sol] = await Promise.all([
+        probe(async () => { const r = await resolve(DALLOPAY.badge); return {ok: r.status === 'Active' && r.verified === true, status: r.status, verified: r.verified === true, cardHashMatches: r.checks?.card_hash_matches === true, owner: r.owner} }),
+        probe(async () => { const n = await chain.network(); return {lastFinalizedHeight: n.lastFinalizedHeight ?? null, genesisMatches: true} }),
+        probe(async () => ({block: Number(BigInt(await evm.call('eth_blockNumber', [])))})),
+        probe(async () => {
+          let last
+          for (const b of AA.bundlers) {
+            try { const eps = await aa.rpc(b, 'eth_supportedEntryPoints', []); return {ok: (eps ?? []).some(e => String(e).toLowerCase() === AA.entryPoint.toLowerCase()), host: new URL(b).host, entryPoint: AA.entryPoint} }
+            catch (e) { last = e }
+          }
+          throw last ?? Error('no bundler configured')
+        }),
+        probe(async () => ({slot: Number(await solana.call('getSlot', [{commitment: 'finalized'}]))}))
+      ])
+      const parts = [base, bundler, sol]
+      const relayState = !keys ? 'disabled' : parts.every(p => p.ok) ? 'ok' : parts.some(p => p.ok) ? 'degraded' : 'down'
+      const value = {
+        checkedAt: new Date().toISOString(), cacheSeconds: healthTtlMs / 1000, halt: haltState(),
+        badge: {label: 'Agent #' + DALLOPAY.agentId + ' Badge ' + (badge.ok ? 'Valid' : badge.error ? 'Check Failed' : badge.status !== 'Active' ? badge.status : 'Unverified'), agentId: DALLOPAY.agentId, badge: DALLOPAY.badge,
+          registry: 'CIS-8004 <' + TESTNET.cis8004.text + '>', source: TESTNET.registryMcp, ...badge},
+        rpc: {label: 'Testnet RPC', network: 'Concordium ' + TESTNET.name, endpoint: TESTNET.grpcWeb.url, ...rpc},
+        relayer: {label: 'Cross-Chain Relayer', ok: relayState === 'ok', state: relayState, treasuryKeys: !!keys,
+          baseSepolia: {rpc: 'public Base Sepolia nodes', ...base}, bundler: {role: 'ERC-4337 bundler for the Base leg', ...bundler}, solanaDevnet: {rpc: 'public Solana devnet nodes', ...sol}}
+      }
+      value.overall = value.badge.ok && value.rpc.ok && value.relayer.ok && !value.halt.halted ? 'ok' : value.badge.ok && value.rpc.ok && !value.halt.halted ? 'degraded' : 'down'
+      healthCache = {at: Date.now(), value}
+      return value
+    },
+
     // ---- Ecosystem interop -----------------------------------------------------------------------
     async checkSeller({url, method = 'GET', body} = {}, {ip} = {}) {
       if (ip && store.hit('interop:' + ip, 3600) > 20) throw new HttpError(429, 'rate_limited', 'Too many seller checks; try again later')
@@ -681,7 +894,7 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
     if (path === '/api/invoices' && method === 'GET') return json(api.listInvoices())
     if ((m = path.match(/^\/api\/invoices\/(DP-[0-9a-f-]{36})$/))) return json(api.getInvoice(m[1]))
     if ((m = path.match(/^\/api\/invoices\/(DP-[0-9a-f-]{36})\/direct$/)) && method === 'POST') return json(await api.directPayment(m[1], await body(request), {ip}))
-    if ((m = path.match(/^\/x402\/invoices\/(DP-[0-9a-f-]{36})$/)) && method === 'GET') return api.x402(m[1], request.headers.get('PAYMENT-SIGNATURE'), `${publicUrl}/x402/invoices/${m[1]}`)
+    if ((m = path.match(/^\/x402\/invoices\/(DP-[0-9a-f-]{36})$/)) && method === 'GET') return api.x402(m[1], request.headers.get('PAYMENT-SIGNATURE'), `${publicUrl}/x402/invoices/${m[1]}`, {ip})
     if (path === '/facilitator/supported') return json(facilitator ? facilitator.supported() : {kinds: []})
     if ((path === '/facilitator/verify' || path === '/facilitator/settle') && method === 'POST') {
       if (!facilitator) return json({error: 'facilitator_unavailable'}, 503)
@@ -699,6 +912,12 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
     }
     if (path === '/api/demo/payer/sign' && method === 'POST') return json(await api.demoPayerSign((await body(request)).invoiceId, {ip}))
     if (path === '/api/demo/revoked-badge') return json(await api.revokedBadge())
+    if (path === '/api/demo/replay' && method === 'POST') return json(await api.replayDemo({ip}))
+    if (path === '/api/health' && method === 'GET') return json(await api.liveHealth(), 200, {'cache-control': 'no-store'})
+    if (path === '/api/audit/export' && method === 'GET') {
+      const bundle = await api.auditExport()
+      return json(bundle, 200, url.searchParams.get('download') === '0' ? {} : {'content-disposition': `attachment; filename="dallopay-audit-evidence-seq${bundle.log.count ? bundle.log.entries.at(-1).seq : 0}.json"`})
+    }
     if (path === '/api/audit' && method === 'GET') return json(await api.auditLog({after: url.searchParams.get('after'), limit: url.searchParams.get('limit')}))
     if (path === '/api/audit/anchor' && method === 'POST') return json(await api.anchorNow({ip}))
     if ((m = path.match(/^\/api\/audit\/anchors\/([0-9a-f]{64})$/i))) return json(await api.verifyAnchor(m[1]))

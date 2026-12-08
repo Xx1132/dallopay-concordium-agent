@@ -24,6 +24,19 @@ a{color:var(--link);text-decoration:none}a:hover{text-decoration:underline}
 .chip{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;background:var(--pill);border:1px solid var(--line);font-size:12.5px;color:var(--soft);white-space:nowrap}
 .chip a{color:inherit}.chip.live{color:#a7f3d0;background:rgba(52,211,153,.1);border-color:rgba(52,211,153,.28)}.chip.live::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ok)}
 .chip.down{color:#fde68a;background:rgba(251,191,36,.1);border-color:rgba(251,191,36,.3)}
+.health{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.hp{display:inline-flex;align-items:center;gap:7px;padding:4px 11px 4px 9px;border-radius:999px;background:var(--pill);border:1px solid var(--line);font-size:12.5px;font-weight:600;color:var(--soft);white-space:nowrap}
+.hp:hover{text-decoration:none;border-color:var(--line-strong)}
+.hp i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.hp small{font-weight:500;font-size:11.5px;opacity:.78}
+.hp.ok{color:#a7f3d0;background:rgba(52,211,153,.1);border-color:rgba(52,211,153,.28)}.hp.ok i{background:var(--ok);box-shadow:0 0 0 3px rgba(52,211,153,.18)}
+.hp.warn{color:#fde68a;background:rgba(251,191,36,.1);border-color:rgba(251,191,36,.3)}.hp.warn i{background:var(--warn);box-shadow:0 0 0 3px rgba(251,191,36,.16)}
+.hp.bad{color:#fecaca;background:rgba(248,113,113,.11);border-color:rgba(248,113,113,.34)}.hp.bad i{background:var(--bad);box-shadow:0 0 0 3px rgba(248,113,113,.18)}
+.hp.ping i{animation:hping .9s ease-out 1}@keyframes hping{0%{transform:scale(.55)}55%{transform:scale(1.5)}100%{transform:scale(1)}}
+a.btn{display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:9px 16px;border-radius:12px;background:var(--pill);color:var(--text);border:1px solid var(--line);font-weight:650;font-size:14.5px;box-shadow:var(--edge)}a.btn:hover{text-decoration:none;background:var(--pill-hover);border-color:var(--line-strong)}
+.atk{margin:10px 0;padding:12px 14px 12px 16px;border-radius:14px;background:rgba(214,228,255,.05);border:1px solid var(--line);border-left:3px solid var(--bad);overflow-wrap:anywhere}
+.atk.open{border-left-color:var(--ok)}.atk h4{margin:0 0 4px;font-size:14.5px;font-weight:650;letter-spacing:-.01em}.atk p{margin:4px 0;font-size:13.5px;color:var(--soft)}
+.atk code.err{display:inline-block;padding:1px 9px;border-radius:999px;background:rgba(248,113,113,.12);border:1px solid rgba(248,113,113,.34);color:#fecaca;font-weight:650}
 .hero{padding:56px 0 28px}.hero .wrap{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:40px;align-items:center}
 .kicker{display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:999px;background:var(--pill);border:1px solid var(--line);font-size:12.5px;color:var(--soft);letter-spacing:.02em}
 .kicker::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ok)}
@@ -68,7 +81,7 @@ button.cta.kill .dot{width:10px;height:10px;border-radius:50%;background:#f87171
 .kmeta{font-size:13px;color:var(--soft);line-height:1.55;overflow-wrap:anywhere}
 .kfoot{margin:12px 0 0;font-size:13px;color:var(--muted)}.kfoot summary{cursor:pointer;color:var(--link);font-weight:600}
 @media(max-width:980px){.kgrid{grid-template-columns:1fr}}
-.tabs{position:sticky;top:64px;z-index:20;padding:10px 0;background:linear-gradient(180deg,rgba(5,16,36,.86),rgba(5,16,36,.62));-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.tabs{position:sticky;top:var(--top-h,64px);z-index:20;padding:10px 0;background:linear-gradient(180deg,rgba(5,16,36,.86),rgba(5,16,36,.62));-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .tablist{display:flex;gap:6px;flex-wrap:wrap;padding:4px;border-radius:16px;background:rgba(214,228,255,.06);width:fit-content;max-width:100%}
 .tablist button{min-height:38px;padding:7px 14px;border-radius:12px;background:transparent;color:var(--soft);border:0;box-shadow:none;font-weight:600;font-size:14px;white-space:nowrap}
 .tablist button:hover{background:var(--pill);color:var(--text)}
@@ -106,19 +119,24 @@ pre{background:rgba(2,9,24,.62);border:1px solid var(--line);border-radius:12px;
 @media(max-width:980px){.hero{padding-top:36px}.hero .wrap{grid-template-columns:1fr;gap:28px}.flow{grid-template-columns:repeat(3,minmax(0,1fr))}.grid2{grid-template-columns:1fr}}
 @media(max-width:700px){.wrap{padding:0 16px}.top .wrap{min-height:56px}.tabs{position:static}.brand small{display:none}.card{padding:18px 16px;border-radius:18px}table{display:block;overflow-x:auto}.tablist{width:100%}.tablist button{flex:1 1 auto}}
 @media(max-width:520px){.kpi{padding:14px 14px 12px;border-radius:16px}.kpi small{display:none}.kpi b{font-size:21px}.kpi .ico{margin-bottom:8px}.flow{grid-template-columns:1fr 1fr}button.cta{width:100%;justify-content:center}.status .chip.opt{display:none}}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}button{transition:none}}
+@media(max-width:520px){.hp small{display:none}.top{position:static}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}button{transition:none}.hp.ping i{animation:none}}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.top,.tabs{background:#06142b}}
 </style></head><body>
 <header class="top"><div class="wrap"><a class="brand" href="/"><i>D</i>DalloPay<small>Trusted Payment Agent · Concordium testnet</small></a>
-<div class="status" id="status"><span class="chip">Loading live status…</span></div></div></header>
+<div class="status"><div class="health" id="health" role="status" aria-label="Live health checks">
+<a class="hp" id="hpBadge" href="/api/health" target="_blank" title="Checking…"><i></i><span>Agent #1776 Badge</span></a>
+<a class="hp" id="hpRpc" href="/api/health" target="_blank" title="Checking…"><i></i><span>Testnet RPC</span></a>
+<a class="hp" id="hpRelay" href="/api/health" target="_blank" title="Checking…"><i></i><span>Cross-Chain Relayer</span></a></div>
+<span id="status" class="status"></span></div></div></header>
 
 <section class="hero"><div class="wrap"><div>
 <span class="kicker">Concordium Trusted Agents · live on testnet</span>
 <h1>Identity first.<br><em>Then the money moves.</em></h1>
 <p class="sub">A payment agent for AI agents on Concordium. Both sides show a verified CIS-8004 badge, the buyer proves its age in zero knowledge, the payment costs the payer 0 CCD, and the merchant is settled on Base and Solana, with a post-quantum receipt for every step.</p>
 <div class="cta-row"><button class="cta" onclick="runFromHero()"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5-11-6.5Z"/></svg>Run One-Click Settlement</button><button class="cta kill" id="killBtn" onclick="killDemo()"><span class="dot" aria-hidden="true"></span>Judge Kill-Switch Demo</button></div>
-<div class="cta-links"><button onclick="goTab('audit',true)">Verify it yourself</button><a href="/deck">Pitch deck →</a></div>
-<p class="fine">Settlement: about 45 seconds. Kill switch: revoke a seller's badge on chain and its invoices, x402 payments and Base + Solana settlement stop. Testnet only.</p>
+<div class="cta-links"><button onclick="goTab('x402',true);replayDemo(true)">Replay attack demo</button><button onclick="goTab('audit',true);exportAudit()">Audit evidence export</button><button onclick="goTab('audit',true)">Verify it yourself</button><a href="/deck">Pitch deck →</a></div>
+<p class="fine">Settlement: about 45 seconds. Kill switch: revoke a seller's badge on chain and its invoices, x402 payments and Base + Solana settlement stop. A used payment is refused with HTTP 402. Testnet only.</p>
 </div>
 <div class="kpis" aria-label="Key results">
 <button class="kpi" onclick="goTab('interop',true)"><div class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="4.5" cy="6" r="1.8"/><circle cx="19.5" cy="6" r="1.8"/><circle cx="4.5" cy="18" r="1.8"/><circle cx="19.5" cy="18" r="1.8"/><path d="M9.6 10.3 6 7.2M14.4 10.3 18 7.2M9.6 13.7 6 16.8M14.4 13.7 18 16.8"/></svg></div><b id="kpiTeams">10</b><span>teams' x402 sellers checked</span><small id="kpiTeamsSub">3 paid · 6 refused before signing</small></button>
@@ -171,6 +189,10 @@ pre{background:rgba(2,9,24,.62);border:1px solid var(--line);border-radius:12px;
 <div class="row">Amount <input id="amount" value="0.01" size="8" aria-label="Amount"> <select id="asset" onchange="assetChanged()" aria-label="Asset"><option value="CCD">CCD (demo max 0.05)</option><option value="EUDemo">EUDemo PLT, smallest units (demo max 1000000 = 1 EUDemo)</option></select> <label class="muted"><input type="checkbox" id="reqBuyer"> require the payer agent’s own CIS-8004 badge</label></div>
 <div class="row"><button onclick="startPayment()" id="payBtn">Run full x402 flow</button> <button class="ghost" onclick="replay()" id="replayBtn" disabled>Replay the signature on a new invoice</button></div>
 <div id="payOut"></div></div>
+<div class="card" id="replayCard"><span class="eyebrow">Anti-replay paywall · strict on-chain checks</span><h2>One payment settles one invoice</h2>
+<p class="lead">Every payment that settles an invoice goes into a ledger: its transaction hash and its signed sender nonce. Before anything is sponsored or accepted, the paywall compares sender, recipient, asset and the exact amount (BigInt, smallest unit) and answers <b>HTTP 402</b> with its own error code: <code>payment_replayed</code>, <code>payment_wrong_recipient</code>, <code>payment_insufficient_amount</code>. The button makes three real attempts against a fresh invoice.</p>
+<div class="row"><button class="danger" onclick="replayDemo()" id="rdBtn">Run Replay Attack Demo</button><span class="muted">nothing is sponsored or submitted · the fresh invoice stays open</span></div>
+<div id="rdOut" aria-live="polite"></div></div>
 <div class="card"><span class="eyebrow">Any wallet</span><h2>Pay from your own Concordium wallet</h2>
 <p class="lead">Send the amount to the merchant with the invoice id as the memo. You pay your own network fee. The payment is accepted only if recipient, amount and memo match on chain.</p>
 <div class="row">Amount <input id="dAmount" value="0.01" size="8" aria-label="Amount in CCD"> CCD <button onclick="directInvoice()" id="dBtn">Create an invoice to pay from my wallet</button></div><div id="directOut"></div></div>
@@ -178,6 +200,7 @@ pre{background:rgba(2,9,24,.62);border:1px solid var(--line);border-radius:12px;
 <div class="card"><span class="eyebrow">For agents</span><h2>MCP and A2A</h2><pre>POST ${publicUrl}/mcp
 GET  ${publicUrl}/.well-known/agent-card.json
 GET  ${publicUrl}/x402/invoices/{id}   (402 → PAYMENT-SIGNATURE → 200)
+POST ${publicUrl}/api/demo/replay      (three refused attempts, as JSON)
 GET  ${publicUrl}/facilitator/supported</pre><button class="ghost" onclick="mcpList()">tools/list via /mcp</button><div id="mcpOut"></div></div></div>
 </section>
 
@@ -192,11 +215,14 @@ GET  ${publicUrl}/facilitator/supported</pre><button class="ghost" onclick="mcpL
 <section class="panel" id="tab-audit" role="tabpanel" aria-labelledby="tabbtn-audit" hidden>
 <div class="card"><span class="eyebrow">EU AI Act Article 12</span><h2>Audit trail, anchored on chain and signed post-quantum</h2>
 <p class="lead">Every invoice, guard decision, payment and proof is a SHA-256 hash-chained entry. The head hash and Merkle root are registered on Concordium with <code>RegisterData</code>; each anchor is signed with ML-DSA-65 and Ed25519. Verification re-reads the bytes from chain and recomputes them from the log.</p>
-<div class="row"><button onclick="loadAudit()">Refresh &amp; verify chain</button><button class="ghost" onclick="anchorNow()">Anchor head now</button></div>
+<div class="row"><button onclick="exportAudit()" id="exBtn"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:7px"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>Export Audit Evidence (Art. 12)</button><button class="ghost" onclick="loadAudit()">Refresh &amp; verify chain</button><button class="ghost" onclick="anchorNow()">Anchor head now</button></div>
+<div id="exOut" aria-live="polite"></div>
 <div class="grid2"><div id="auditOut"></div><div id="anchorOut"></div></div></div>
 <div class="card"><span class="eyebrow">No install · about 10 seconds</span><h2>Verify everything yourself</h2>
 <p class="lead">This verifier contains no DalloPay code: Node's own OpenSSL checks the ML-DSA-65 and Ed25519 signatures, and every chain fact is read from public endpoints (Concordium wallet-proxy, the official Agent Registry, Solana devnet and Base Sepolia RPC). Node 24+ for ML-DSA.</p>
 <pre>curl -s https://raw.githubusercontent.com/Xx1132/dallopay-concordium-agent/main/scripts/verify.mjs | node --input-type=module -
+curl -s https://raw.githubusercontent.com/Xx1132/dallopay-concordium-agent/main/scripts/verify-audit.mjs | node --input-type=module -
+curl -s -o evidence.json ${publicUrl}/api/audit/export
 curl -s ${publicUrl}/.well-known/attestation-keys.json
 curl -s ${publicUrl}/api/settlements | head -c 600
 curl -s ${publicUrl}/api/interop/runs | head -c 600</pre>
@@ -214,7 +240,32 @@ const b64=s=>JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s),c=>c.ch
 async function api(path,opt={}){const r=await fetch(path,{...opt,headers:{'content-type':'application/json',...(opt.headers||{})}});let body;try{body=await r.json()}catch{body=null}return{status:r.status,body,headers:r.headers}}
 async function busy(btn,fn){btn&&(btn.disabled=true);try{await fn()}catch(e){alert(e.message)}finally{btn&&(btn.disabled=false)}}
 let STATUS=null,LAST=null;function fillKey(force){const k=STATUS?.settlementKeys?.[$('xchain').value];if(k&&(force||!$('xkey').value))$('xkey').value=k}
-async function loadStatus(){const {body:s}=await api('/api/status');STATUS=s;fillKey(false);$('status').innerHTML=(s.node?'<span class="chip live">Testnet live</span>':'<span class="chip down">node unreachable</span>')+(s.halt&&s.halt.halted?'<span class="chip down">halted by operator</span>':'')+'<span class="chip opt">fee payer '+acct(s.facilitator?.feePayer)+'</span><span class="chip">audit #'+s.audit.seq+'</span><span class="chip opt">last anchor '+tx(s.lastAnchor?.txHash)+'</span>'}
+async function loadStatus(){const {body:s}=await api('/api/status');STATUS=s;fillKey(false);$('status').innerHTML=(s.halt&&s.halt.halted?'<span class="chip down">halted by operator</span>':'')+'<span class="chip" title="Entries in the hash-chained audit log">audit #'+s.audit.seq+'</span>'}
+function hp(id,cls,text,sub,title){const e=$(id);e.className='hp '+cls+' ping';e.innerHTML='<i></i><span>'+esc(text)+'</span>'+(sub?'<small>'+esc(sub)+'</small>':'');e.title=title;setTimeout(()=>e.classList.remove('ping'),1000)}
+async function loadHealth(){try{const {status,body:h}=await api('/api/health');if(status!==200||!h||!h.badge)throw Error('no answer');const at=' · checked '+h.checkedAt.slice(11,19)+' UTC';
+hp('hpBadge',h.badge.ok?'ok':'bad',h.badge.label,'',h.badge.registry+' through the Concordium Agent Registry · '+(h.badge.error?h.badge.error:'status '+h.badge.status+' · agent card hash '+(h.badge.cardHashMatches?'matches the chain':'does NOT match'))+' · '+h.badge.ms+' ms'+at);
+hp('hpRpc',h.rpc.ok?'ok':'bad','Testnet RPC',h.rpc.ok?h.rpc.ms+' ms':'down',h.rpc.network+' node · '+(h.rpc.ok?'last finalized block '+h.rpc.lastFinalizedHeight+' · genesis matches':h.rpc.error)+at);
+const r=h.relayer,part=(n,p,v)=>n+' '+(p.ok?v+' ('+p.ms+' ms)':'down: '+(p.error||'no answer'));
+hp('hpRelay',r.state==='ok'?'ok':r.state==='degraded'?'warn':'bad','Cross-Chain Relayer',r.state==='ok'?'Base + Solana':r.state,part('Base Sepolia',r.baseSepolia,'block '+r.baseSepolia.block)+' · '+part('ERC-4337 bundler',r.bundler,r.bundler.host)+' · '+part('Solana devnet',r.solanaDevnet,'slot '+r.solanaDevnet.slot)+at)
+}catch(e){['hpBadge','hpRpc','hpRelay'].forEach(id=>{$(id).className='hp warn';$(id).title='The health check did not answer: '+e.message})}}
+async function replayDemo(scroll){const btn=$('rdBtn'),out=$('rdOut');if(btn.disabled)return;btn.disabled=true;out.innerHTML='<p class=muted>Presenting three payments the paywall must refuse… ⏳</p>';if(scroll)$('replayCard').scrollIntoView({block:'start'});
+try{const r=await api('/api/demo/replay',{method:'POST'});const d=r.body;if(r.status!==200){out.innerHTML=pre(d);return}
+const facts=a=>a.attack.indexOf('Replay')===0?'presented tx '+tx(a.presented.transactionHash)+(a.settledInvoice?' · it settled <code>'+esc(a.settledInvoice)+'</code> at '+esc((a.settledAt||'').replace('T',' ').slice(0,19))+' UTC':''):a.presented.signedAmount?'signed '+esc(a.presented.signedAmount)+' microCCD · invoice asks '+esc(a.presented.invoiceAmount):'signed to '+acct(a.presented.signedRecipient)+' · invoice pays '+acct(a.presented.invoicePayTo);
+out.innerHTML='<div class="atk open"><h4>Settled earlier: '+esc(d.original.amountDisplay)+' · tx '+tx(d.original.txHash)+'</h4><p>invoice <code>'+esc(d.original.invoice)+'</code> · paid by '+acct(d.original.payer)+'</p></div>'+
+'<div class="atk open"><h4>Fresh invoice: '+esc(d.target.amountDisplay)+' to '+acct(d.target.payTo)+'</h4><p><code>'+esc(d.target.invoice)+'</code> · after the three attempts: <b class='+(d.target.statusAfter==='OPEN'?'ok':'bad')+'>'+esc(d.target.statusAfter)+'</b></p></div>'+
+d.attempts.map((a,i)=>'<div class="atk"><h4>'+(i+1)+'. '+esc(a.attack)+'</h4><p>→ HTTP <b class='+(a.blocked?'bad':'warn')+'>'+a.http+'</b> <code class="err">'+esc(a.error)+'</code> '+esc(a.message||'')+'</p><p class=muted>'+facts(a)+' · audit #'+esc(a.audit)+' · submitted to chain: <b>no</b></p></div>').join('')+
+'<p>'+(d.allBlocked?'<b class=ok>'+d.attempts.length+' of '+d.attempts.length+' attempts refused</b>':'<b class=bad>An attempt was not refused</b>')+' · the ledger holds '+d.ledger.proofs+' payment proofs · '+(d.ms/1000).toFixed(1)+' s · <span class=muted>'+esc(d.note)+'</span></p>';loadStatus();loadAudit()
+}catch(e){out.innerHTML=pre(e.message)}finally{btn.disabled=false}}
+async function exportAudit(){const btn=$('exBtn'),out=$('exOut');if(btn.disabled)return;btn.disabled=true;out.innerHTML='<p class=muted>Building the evidence bundle… ⏳</p>';
+try{const r=await fetch('/api/audit/export');const text=await r.text();if(r.status!==200){out.innerHTML=pre(text);return}const b=JSON.parse(text),m=b.signatures.manifest,la=b.anchors.list[b.anchors.list.length-1],lc=b.anchors.latestOnChainCheck;
+const v=m?(await api('/api/attest/verify',{method:'POST',body:JSON.stringify(m)})).body:null;const name='dallopay-audit-evidence-seq'+(m?m.statement.lastSeq:b.log.count)+'.json';
+const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();a.remove();
+out.innerHTML='<div class="step done"><b>Evidence bundle downloaded</b> <code>'+esc(name)+'</code> · '+Math.round(text.length/1024)+' KB<table>'+
+'<tr><td>SHA-256 hash chain</td><td>'+(b.log.verification.valid?'<b class=ok>valid</b>':'<b class=bad>broken</b>')+' · '+b.log.count+' entries from genesis · head <code>'+short(b.log.head)+'</code> · Merkle root <code>'+short(b.log.merkle)+'</code></td></tr>'+
+'<tr><td>On-chain anchors</td><td>'+b.anchors.count+' RegisterData transactions · latest '+tx(la&&la.txHash)+' covers entries 1…'+b.anchors.coveredThroughSeq+(lc?' · re-read from chain now: '+(lc.registerDataMatches?'<b class=ok>same bytes</b>':'<b class=warn>'+esc(lc.error||'not confirmed')+'</b>'):'')+'</td></tr>'+
+'<tr><td>Signatures</td><td>'+(v?'<span class=pq>ML-DSA-65 '+(v.mldsa65?'✔':'✘')+' · Ed25519 '+(v.ed25519?'✔':'✘')+'</span> signed manifest over these exact entries · '+b.anchors.list.filter(x=>x.attestation).length+' anchors carry their own attestation':'<span class=muted>no attestation keys on this deployment</span>')+'</td></tr>'+
+'<tr><td>Check it yourself</td><td><code>node scripts/verify-audit.mjs '+esc(name)+'</code> · no DalloPay code, chain facts from the Concordium wallet-proxy</td></tr></table></div>'
+}catch(e){out.innerHTML=pre(e.message)}finally{btn.disabled=false}}
 async function verifyBadge(){busy(event?.target,async()=>{const {status,body:b}=await api('/api/badge/'+encodeURIComponent($('badge').value.trim()));if(status!==200){$('badgeOut').innerHTML=pre(b);return}
 const c=b.checks;$('badgeOut').innerHTML='<table><tr><th>Check</th><th>Result</th></tr>'+Object.entries(c).map(([k,v])=>'<tr><td>'+k+'</td><td>'+mark(v)+'</td></tr>').join('')+
 '<tr><td>owner</td><td>'+acct(b.owner)+'</td></tr><tr><td>agent wallet</td><td>'+acct(b.agentWallet)+'</td></tr><tr><td>card</td><td><a target=_blank href="'+esc(b.agentUri)+'">'+esc(b.agentUri)+'</a><br>sha256 '+short(b.card?.sha256)+' · on-chain '+short(b.metadataHash)+'</td></tr>'+
@@ -342,6 +393,7 @@ async function loadKpis(){try{const {body:r}=await api('/api/interop/runs');if(r
 try{const {body:l}=await api('/api/settlements');if(Array.isArray(l)){const n=l.filter(x=>x.status==='SETTLED').length;if(n)$('kpiSettle').textContent=n+' recent settlements read back from Base Sepolia and Solana devnet'}}catch(e){}}
 if(location.hash==='#kill')killDemo();
 goTab((location.hash||'').slice(1)||'flow');loadKpis();
-loadStatus();verifyBadge();loadAudit();
+const TOPBAR=document.querySelector('.top');function topH(){document.documentElement.style.setProperty('--top-h',TOPBAR.offsetHeight+'px')}topH();addEventListener('resize',topH);if(window.ResizeObserver)new ResizeObserver(topH).observe(TOPBAR);
+loadStatus();verifyBadge();loadAudit();loadHealth();setInterval(()=>{if(!document.hidden)loadHealth()},30000);
 </script></body></html>`
 }

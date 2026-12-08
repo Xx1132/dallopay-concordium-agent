@@ -7,8 +7,13 @@ networks (Concordium testnet, Base Sepolia, Solana devnet) with test tokens.
 
 - Live demo: https://dallopay-concordium-agent.nanna5934.workers.dev
 - Pitch deck (6 slides): https://dallopay-concordium-agent.nanna5934.workers.dev/deck · PDF: https://github.com/Xx1132/dallopay-concordium-agent/blob/main/docs/pitch-deck.pdf
-- Demo video v2 (90 s, recorded from the redesigned live demo: hero, one-click settlement, Base and Solana explorers, interop, the badge kill switch, the verifier): https://github.com/Xx1132/dallopay-concordium-agent/blob/main/docs/demo-video-v2.mp4
-- Earlier demo video (2 min 15 s, before the redesign and the cross-chain work): https://drive.google.com/file/d/1mVFY4ErosTGPyKLGWXy7Q4Xz9osXz4gf/view?usp=sharing (also in the repo: https://github.com/Xx1132/dallopay-concordium-agent/blob/main/docs/demo-video.mp4)
+- Demo video (90 s, recorded from the current live demo: health strip, one-click settlement, Base and Solana explorers, three attacks refused with HTTP 402, the badge kill switch, the audit evidence export and its verifier): https://github.com/Xx1132/dallopay-concordium-agent/blob/main/docs/demo-video.mp4
+- The kill-switch flip recorded as it happened (90 s, the build before this one): https://github.com/Xx1132/dallopay-concordium-agent/blob/main/docs/demo-video-v2.mp4
+- First demo video (2 min 15 s, before the redesign and the cross-chain work): https://drive.google.com/file/d/1mVFY4ErosTGPyKLGWXy7Q4Xz9osXz4gf/view?usp=sharing
+- Replay attack demo, as JSON: `curl -s -X POST https://dallopay-concordium-agent.nanna5934.workers.dev/api/demo/replay`
+- Audit evidence bundle (EU AI Act Art. 12): https://dallopay-concordium-agent.nanna5934.workers.dev/api/audit/export
+- Live health (badge, Concordium node, cross-chain relayer): https://dallopay-concordium-agent.nanna5934.workers.dev/api/health
+- Mainnet go-live plan: https://github.com/Xx1132/dallopay-concordium-agent/blob/main/docs/MAINNET.md
 - Kill-switch state and evidence, live: https://dallopay-concordium-agent.nanna5934.workers.dev/api/kill-switch
 - Code: https://github.com/Xx1132/dallopay-concordium-agent
 - Remote MCP (Streamable HTTP, POST, 14 tools): https://dallopay-concordium-agent.nanna5934.workers.dev/mcp
@@ -99,7 +104,55 @@ CIS-8004 badge (#2012), separate from DalloPay's badge #1776:
 The button repeats those calls live on every click. The agent re-reads the registry before every invoice,
 payment and settlement leg, so the badge owner holds the switch, not DalloPay.
 
+### 2.6 Anti-replay x402 paywall and strict on-chain checks
+
+One payment proof settles one invoice. A ledger (`payment_proofs`, primary key) records the transaction
+hash of every payment that settled an invoice and the signed sender nonce of every sponsored payment.
+
+- A reused proof is refused from the ledger, without a chain read: **`402 payment_replayed`**, naming the
+  invoice it already settled.
+- A signed payment is decoded and compared with the invoice before the facilitator or the sponsor sees
+  it: recipient (**`402 payment_wrong_recipient`**), asset, and the amount as an exact integer
+  (**`402 payment_insufficient_amount`**, or `payment_amount_mismatch` when it is more).
+- A transfer the payer sent itself can be presented by hash; it is read once from the wallet-proxy and
+  sender, recipient, amount and memo are compared.
+- Every refusal carries a `PAYMENT-REQUIRED` header with the same code and is written to the audit log.
+
+**Run Replay Attack Demo** (tab ③) makes three real attempts on a fresh invoice: a transaction hash that
+already settled another invoice, a transfer signed for one unit less, a transfer signed to another
+account. Three HTTP 402, nothing sponsored or submitted, the invoice stays open.
+
+### 2.7 One-click EU AI Act Art. 12 evidence export
+
+`GET /api/audit/export` (the **Export Audit Evidence** button, tab ⑤) returns one JSON bundle: the whole
+SHA-256 hash-chained log, every finalized `RegisterData` anchor (transaction hash, CCDExplorer link, the
+registered bytes, its ML-DSA-65 + Ed25519 attestation), the latest anchor re-read from chain at export
+time, the public keys with their key-anchor transaction, and a signed manifest over the exported entries.
+`scripts/verify-audit.mjs` checks a downloaded bundle with Node's own crypto and the Concordium
+wallet-proxy, no DalloPay code.
+
+### 2.8 Live health strip and the mainnet plan
+
+The header shows three live checks: `Agent #1776 Badge Valid`, `Testnet RPC`, `Cross-Chain Relayer`
+(`GET /api/health`). `docs/MAINNET.md` lists what is verified on testnet, what testnet does not prove,
+and what wallets, the fee sponsor and PLT still need before mainnet. It makes no mainnet claim.
+
 ## 3. Transactions
+
+Anti-replay paywall and audit evidence (December 8, 2026, the run in the demo video):
+
+- The payment the replay demo reuses (0.01 CCD from a wallet): https://ccdexplorer.io/testnet/transaction/47613796002382c003058a6b83aed5cf9bd8fe95712dc8bb54e69ffdd773043b
+- The three refusals, audit entries #332 to #334: https://github.com/Xx1132/dallopay-concordium-agent/blob/main/docs/proof/replay-attack.json
+- The exported evidence bundle (336 entries, 50 anchors): https://github.com/Xx1132/dallopay-concordium-agent/blob/main/docs/proof/audit-evidence-bundle-seq336.json
+- Its latest anchor (covers entries 1…328): https://ccdexplorer.io/testnet/transaction/eca27bc11cb74a60e6d8b95598a31364579424b66e5441ab5b59f12204120136
+
+Identity-gated settlement run in the demo video (December 8, 2026):
+
+- Verify & Access result for buyer #2008 (Concordium): https://ccdexplorer.io/testnet/transaction/bb50ec28f07f654ae664df69d02785d43c0491d629b6912ac176e5164aa6e400
+- x402 payment, 0.25 EUDemo, payer fee 0 (Concordium): https://ccdexplorer.io/testnet/transaction/f1c8e62ae7d2bcfd363c5cf09ab3a2fca4451a5279a1e7f113be4bfaf5d7f742
+- **Settlement on Base Sepolia** ($0.27118 at EUR/USD 1.08472 → 0.27118 tDUSD to the CIS-8-bound address): https://sepolia.basescan.org/tx/0x381d1eda9c5227f067d17a8b6f4858013b93033ad153edbc28a0c4fb729deaf6
+- **Settlement on Solana devnet** (0.004542378 SOL to the CIS-8-bound address): https://explorer.solana.com/tx/2waugbircGaLWz8hAo6sy7zmiZgs7Nqick8VqEwCqAC67Tf8Ta6X7UyvUG8vjxP2iP1cm7uWVVFh8C1xfggoCgfr?cluster=devnet
+- Its receipt: https://dallopay-concordium-agent.nanna5934.workers.dev/api/settlements/DS-ddb65b5c-d3a7-4498-adb2-cd14b5d2cc16
 
 Badge kill switch (December 8, 2026):
 
@@ -110,7 +163,7 @@ Badge kill switch (December 8, 2026):
 - **The owner's revoke of badge #2012:** https://ccdexplorer.io/testnet/transaction/638bee989ac2ebdf0e6e1a8da37327c9d578856a6a7cfc6ea6d4b2ca2f93e43f
 - The refusals that followed (snapshot): https://github.com/Xx1132/dallopay-concordium-agent/blob/main/docs/proof/kill-switch.json
 
-Latest identity-gated settlement run, from the demo page's main button; this is the run in demo video v2 (December 8, 2026):
+An earlier identity-gated settlement run, the one in demo video v2 (December 8, 2026):
 
 - Verify & Access result for buyer #2008 (Concordium): https://ccdexplorer.io/testnet/transaction/bfef3f0dfc7b2621623a7fc0c0fc98e6b0bc21bd42ee70f3f2dea7a82fc52e15
 - x402 payment, 0.25 EUDemo, payer fee 0 (Concordium): https://ccdexplorer.io/testnet/transaction/4c0a067026f93865ce87299231b73d744a6220bba20d529afbb67ccbd94155bc
@@ -153,7 +206,7 @@ payments.
 
 ## 4. Tests and verification
 
-- `npm test`: 67 tests, 67 pass (offline; real Ed25519 and ML-DSA-65 signatures and the official
+- `npm test`: 75 tests, 75 pass (offline; real Ed25519 and ML-DSA-65 signatures and the official
   `@x402/concordium` facilitator rules; only the networks are replaced). They include an attack bench
   (tampered amount, swapped recipient, forged signature, self-payment, underpayment, PLT paid in CCD,
   foreign sponsor, expired invoice, raced double payment, reused signature; each asserts that nothing
@@ -161,10 +214,18 @@ payments.
   no buyer badge → nothing sent), the settlement legs (quoted value, one settlement per payment, a
   transfer that could not be read back keeps its id and is confirmed later), the seller guard
   (impostor payTo, copied card, missing x402 v2 header) and the ML-DSA-65 attestations (tampered
-  statement, other key, tampered RegisterData bytes; OpenSSL cross-verification).
-- CI runs the tests on every push and a GET-only check of the deployed agent every 6 hours: 12 checks
+  statement, other key, tampered RegisterData bytes; OpenSSL cross-verification). New in this round
+  (`test/replay-audit-health.test.js`): a settled signed payment replayed on another invoice, with its
+  unsigned terms rewritten, through the public facilitator and as a transaction hash (402
+  `payment_replayed` each time); wrong recipient, one unit short, one unit over and wrong asset with
+  their own 402 codes before anything is sponsored; the transaction-hash proof with every on-chain
+  mismatch; the ledger across a restart; the replay demo; the evidence bundle accepted by the outside
+  verifier and rejected after an edited entry, a removed entry, a forged manifest, a swapped anchor and
+  changed bytes on chain; the three health lights failing independently.
+- CI runs the tests on every push and a GET-only check of the deployed agent every 6 hours: 15 checks
   (card hash vs on-chain anchor, official badge-check, audit chain, x402 and MCP endpoints, the on-chain
-  PQ key anchor, the latest anchor's ML-DSA-65 signature, the interop record, settlements).
+  PQ key anchor, the latest anchor's ML-DSA-65 signature, the interop record, settlements, the three health lights, the evidence bundle checked by the outside
+  verifier, the replay ledger).
 - `scripts/verify.mjs` against the deployed agent: every check passes, including the Base Sepolia
   `Settlement` event and the Solana devnet transfer read from public nodes.
 - On December 8, 2026 (KST) a Playwright run on the deployed, redesigned page clicked every tab: the
@@ -172,7 +233,8 @@ payments.
   ZK proof, x402 payments in CCD and EUDemo, a wallet payment, the guard on a passing and a refused
   seller, and an anchor verification with its post-quantum signature. No page errors; no horizontal
   overflow at 1440 px or 390 px.
-- `/`, `/deck`, `/.well-known/agent-card.json` and `/api/status` answer HTTP 200.
+- `scripts/verify-audit.mjs` against the deployed agent: 14 checks, all pass.
+- `/`, `/deck`, `/.well-known/agent-card.json`, `/api/status`, `/api/health` and `/api/audit/export` answer HTTP 200.
 
 ## 5. Concordium components
 
@@ -207,7 +269,10 @@ Sepolia transaction through our own contract, which refuses a second settlement 
 and needs no funds because its gas is sponsored, and a real Solana devnet transfer. Each memo names the
 Concordium transaction. Every invoice, refusal, payment, proof and settlement is written to a SHA-256
 hash-chained audit log (EU AI Act Article 12) whose head and Merkle root are anchored with
-RegisterData; anchors and receipts are signed with ML-DSA-65 (post-quantum, FIPS 204) and Ed25519. The
+RegisterData; anchors and receipts are signed with ML-DSA-65 (post-quantum, FIPS 204) and Ed25519, and
+one click exports the whole trail as a signed evidence bundle that an outside script verifies. The
+paywall is replay-proof: a payment that already settled an invoice, a wrong recipient or an amount that
+is off by one unit is answered with HTTP 402 and its own error code before anything is sponsored. The
 badge is also the kill switch: when a seller's owner revokes its CIS-8004 badge on chain, the agent
 refuses that seller's invoices, x402 payments and Base and Solana settlement from the next call on (shown
 live with a test seller that was revoked for real). An operator halt stops every money-moving path at once. Judges can run all of it in the browser at
@@ -221,6 +286,8 @@ nodes sometimes refuse Cloudflare addresses, in which case the page submits the 
 and the agent confirms it afterwards. A leg is called settled only after it was read back from its chain.
 
 ## 7. Path to mainnet
+
+The full plan, with what testnet does not prove and the open mainnet questions: `docs/MAINNET.md`.
 
 1. Add a mainnet network profile (genesis, CIS-8004 and CIS-8 addresses, hosted registry), pinned and
    checked against the node at start, as testnet is today.

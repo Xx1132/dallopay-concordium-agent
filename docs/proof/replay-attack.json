@@ -1,0 +1,106 @@
+{
+  "description": "Replay attack demo on the live agent, the run recorded in docs/demo-video.mp4 (December 8, 2026, 10:42 UTC). POST /api/demo/replay created a fresh invoice and presented three payments through GET /x402/invoices/{id}; each was answered HTTP 402 with its own error code and written to the hash-chained audit log. Nothing was sponsored or submitted. These are the four audit entries, as served by GET /api/audit?after=330&limit=4.",
+  "source": "https://dallopay-concordium-agent.nanna5934.workers.dev/api/audit?after=330&limit=4",
+  "originalPayment": {
+    "invoice": "DP-debd1809-fb09-4418-83d1-29eac9510bdf",
+    "transaction": "47613796002382c003058a6b83aed5cf9bd8fe95712dc8bb54e69ffdd773043b",
+    "explorer": "https://ccdexplorer.io/testnet/transaction/47613796002382c003058a6b83aed5cf9bd8fe95712dc8bb54e69ffdd773043b"
+  },
+  "responses": [
+    {
+      "audit": 332,
+      "http": 402,
+      "error": "payment_replayed"
+    },
+    {
+      "audit": 333,
+      "http": 402,
+      "error": "payment_insufficient_amount"
+    },
+    {
+      "audit": 334,
+      "http": 402,
+      "error": "payment_wrong_recipient"
+    }
+  ],
+  "entries": [
+    {
+      "seq": 331,
+      "ts": "2026-12-08T10:42:40.337Z",
+      "type": "invoice.created",
+      "data": {
+        "agent": {
+          "agentId": 1776,
+          "badge": "JyP9YR7FtcBfA9LCHLQHU"
+        },
+        "amount": "10000",
+        "asset": "CCD",
+        "badge": "JyP9YR7FtcBfA9LCHLQHU",
+        "expires": 1796727460,
+        "highValue": false,
+        "invoice": "DP-96b329f3-f8cf-4e19-9b02-d568008a0b24",
+        "payTo": "3adrt6QKPAHWjBE3f4GJMLmnUDyjssh5HtsXDde8Vy5Wi5xxPe",
+        "zkSession": null
+      },
+      "prev": "6d6eebe3a073475a4902b20f0e217982ca839d8520568f4ab47d1145d822b871",
+      "hash": "ac6f5d5b898f491e066798988a8f0c3ae6eb9fb2fb3518dcf32d530ee8fd66e8"
+    },
+    {
+      "seq": 332,
+      "ts": "2026-12-08T10:42:40.641Z",
+      "type": "payment.replay_blocked",
+      "data": {
+        "agent": {
+          "agentId": 1776,
+          "badge": "JyP9YR7FtcBfA9LCHLQHU"
+        },
+        "invoice": "DP-96b329f3-f8cf-4e19-9b02-d568008a0b24",
+        "method": "x402-transaction-proof",
+        "presented": "tx:47613796002382c003058a6b83aed5cf9bd8fe95712dc8bb54e69ffdd773043b",
+        "recordedAt": "2026-12-08T07:03:26.000Z",
+        "settledInvoice": "DP-debd1809-fb09-4418-83d1-29eac9510bdf",
+        "settledTx": "47613796002382c003058a6b83aed5cf9bd8fe95712dc8bb54e69ffdd773043b"
+      },
+      "prev": "ac6f5d5b898f491e066798988a8f0c3ae6eb9fb2fb3518dcf32d530ee8fd66e8",
+      "hash": "a4a587c75e8222a0fbe9e045ecb8f27a962d4b800edea5d065387dd6fe5257e2"
+    },
+    {
+      "seq": 333,
+      "ts": "2026-12-08T10:42:41.195Z",
+      "type": "payment.rejected",
+      "data": {
+        "agent": {
+          "agentId": 1776,
+          "badge": "JyP9YR7FtcBfA9LCHLQHU"
+        },
+        "failed": [
+          "amount_exact"
+        ],
+        "invoice": "DP-96b329f3-f8cf-4e19-9b02-d568008a0b24",
+        "payer": "36FGWWTNPzYMUPpvXpNCPaSU3NBqkvFUcdSe5P4ZvQC34tfesz",
+        "reason": "payment_insufficient_amount"
+      },
+      "prev": "a4a587c75e8222a0fbe9e045ecb8f27a962d4b800edea5d065387dd6fe5257e2",
+      "hash": "c6d95d968fc310dd535c7018298c28b68d1f26c1beeaf69d1234634ce8b7478c"
+    },
+    {
+      "seq": 334,
+      "ts": "2026-12-08T10:42:41.755Z",
+      "type": "payment.rejected",
+      "data": {
+        "agent": {
+          "agentId": 1776,
+          "badge": "JyP9YR7FtcBfA9LCHLQHU"
+        },
+        "failed": [
+          "recipient_is_payTo"
+        ],
+        "invoice": "DP-96b329f3-f8cf-4e19-9b02-d568008a0b24",
+        "payer": "36FGWWTNPzYMUPpvXpNCPaSU3NBqkvFUcdSe5P4ZvQC34tfesz",
+        "reason": "payment_wrong_recipient"
+      },
+      "prev": "c6d95d968fc310dd535c7018298c28b68d1f26c1beeaf69d1234634ce8b7478c",
+      "hash": "3c38076ee6647d925976bbfe8a9dcc92874a9528bd8191164eb2bad20bf9770c"
+    }
+  ]
+}

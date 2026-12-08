@@ -1,0 +1,47 @@
+1
+00:00:00,000 --> 00:00:06,000
+DalloPay: a trusted payment agent for AI agents, live on the Concordium testnet.
+
+2
+00:00:06,000 --> 00:00:12,700
+Checked live in the header: the agent's badge, the Concordium node, the cross-chain relayer.
+
+3
+00:00:12,700 --> 00:00:20,900
+One click. Both agents show a verified CIS-8004 badge; the buyer proves it is 18+ in zero knowledge.
+
+4
+00:00:20,900 --> 00:00:26,300
+The invoice is paid with x402 in a protocol-level token. The payer's fee: 0 CCD.
+
+5
+00:00:26,300 --> 00:00:33,200
+Only then is the merchant settled: real transactions on Base Sepolia and Solana devnet.
+
+6
+00:00:33,200 --> 00:00:35,700
+The Base Sepolia settlement transaction, on a public explorer.
+
+7
+00:00:35,700 --> 00:00:39,900
+The Solana devnet transfer. Its memo names the Concordium payment.
+
+8
+00:00:39,900 --> 00:00:57,900
+Three attacks on a fresh invoice: a replayed payment, one unit short, the wrong recipient. Each gets HTTP 402.
+
+9
+00:00:57,900 --> 00:01:07,200
+This seller's badge was revoked on chain: its invoice, x402 payment, Base and Solana settlement are refused.
+
+10
+00:01:07,200 --> 00:01:15,800
+One click exports the audit evidence: hash-chained log, on-chain anchors, ML-DSA-65 signatures.
+
+11
+00:01:15,800 --> 00:01:25,000
+Anyone can check that file: no DalloPay code, chain facts from the Concordium wallet-proxy.
+
+12
+00:01:25,000 --> 00:01:30,000
+DalloPay. Identity first. Then the money moves.
