@@ -1,6 +1,7 @@
 // Six-slide pitch deck for judges at /deck. Static HTML; every transaction link points at a testnet
 // transaction listed in README.md. Arrow keys / PageUp / PageDown move between slides; printing gives
 // one slide per landscape page (docs/pitch-deck.pdf is printed from this page).
+import { svg, FAVICON } from './brand.js'
 const TX = 'https://ccdexplorer.io/testnet/transaction/'
 // Transactions of December 8, 2026 (README "Cross-chain, ecosystem and post-quantum").
 const SETTLE = {source: '567858eb76d4b0edfe26f1de9fde1b264ed8f7d917f300780f8bffcbb24e88be', zk: 'dea7f1ff346fba9b43b2d60963d683a181fff0bd8c6f9acebc873d045360c53e', base: '0xf9f0e7b6e9b0f488a7c9170d57a17e26e0e6d0ec4ff97b29808542c0f559fb7a', sol: '4MWnix4Db8Kinc2A83bjiYr8hCRrAFiHMWyfokQF98Jsg8bvY2PD1uPGrt7PQzf1X32Vg8SbAzP8AN2VnGPBPRes', token: '0x3b00e7e43ab26a6a6d3e1425dcc5a5f2fbdc428a'}
@@ -70,11 +71,12 @@ export function renderDeck({publicUrl}) {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DalloPay Trusted Payment Agent — Pitch deck</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%236aa8ff%27/%3E%3Ctext x=%2716%27 y=%2722%27 font-size=%2716%27 text-anchor=%27middle%27 font-family=%27sans-serif%27 fill=%27%230b1020%27%3ED%3C/text%3E%3C/svg%3E">
+<link rel="icon" href="${FAVICON}">
 <style>
 :root{--bg:#0b1020;--panel:#121a33;--line:#233056;--text:#e7ecff;--muted:#93a0c8;--ok:#3ccf91;--accent:#6aa8ff}
 *{box-sizing:border-box}html{scroll-snap-type:y mandatory}body{margin:0;background:var(--bg);color:var(--text);font:17px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
 .slide{min-height:100vh;scroll-snap-align:start;padding:5vh 6vw;display:flex;flex-direction:column;gap:2.2vh;border-bottom:1px solid var(--line)}
+.shead{display:flex;align-items:center;justify-content:space-between;gap:24px}.sbrand{display:flex;align-items:center;gap:10px;font-size:18px;letter-spacing:-.03em;white-space:nowrap}.sbrand svg{border-radius:8px;flex:0 0 auto}.sbrand span{font-size:14px;color:var(--muted,#8ea2c4);letter-spacing:0;font-weight:500}#s1 .sbrand{font-size:24px}#s1 .sbrand svg{border-radius:11px}
 .kicker{color:var(--accent);font-weight:600;letter-spacing:.04em;text-transform:uppercase;font-size:14px}
 h2{margin:0;font-size:clamp(26px,3.2vw,42px);line-height:1.15;max-width:28ch}h3{margin:0 0 8px;font-size:18px}
 .lead{font-size:clamp(18px,1.6vw,22px)}.muted{color:var(--muted);font-size:14px}
@@ -90,7 +92,7 @@ ul,ol{margin:.4em 0;padding-left:1.2em}li{margin:.25em 0}
 @media (max-width:900px){.flow{grid-template-columns:1fr}}
 @media print{@page{size:13.333in 7.5in;margin:0}html{scroll-snap-type:none}body{font-size:15px}.slide{height:7.5in;min-height:0;page-break-after:always;break-after:page;overflow:hidden;padding:.45in .6in;gap:.18in;border:0}.nav{display:none}}
 </style></head><body>
-${slides.map((s, i) => `<section class="slide" id="s${i + 1}"><div class="kicker">${s.kicker}</div><h2>${s.title}</h2>${s.body}</section>`).join('\n')}
+${slides.map((s, i) => `<section class="slide" id="s${i + 1}"><div class="shead"><div class="kicker">${s.kicker}</div><div class="sbrand">${svg('icon', i ? 30 : 44, 's' + i)}<b>DalloPay</b>${i ? '' : '<span>Trusted Payment Agent · Concordium</span>'}</div></div><h2>${s.title}</h2>${s.body}</section>`).join('\n')}
 <div class="nav">← → or PageUp / PageDown · <a href="/">live demo</a></div>
 <script>
 const s=[...document.querySelectorAll('.slide')];const cur=()=>{let b=0,d=1e9;s.forEach((x,i)=>{const t=Math.abs(x.getBoundingClientRect().top);if(t<d){d=t;b=i}});return b}

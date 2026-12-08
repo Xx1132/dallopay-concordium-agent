@@ -1,3 +1,5 @@
+<img src="docs/brand/dallopay-icon.svg" width="72" height="72" alt="DalloPay">
+
 # DalloPay Trusted Payment Agent
 
 [![ci](https://github.com/Xx1132/dallopay-concordium-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/Xx1132/dallopay-concordium-agent/actions/workflows/ci.yml)

@@ -1,10 +1,11 @@
 // Live demo page for judges. Plain HTML + fetch; every number on it comes from a live API call.
+import { svg, FAVICON } from './brand.js'
 export function renderUi({publicUrl}) {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DalloPay Trusted Payment Agent — Concordium Live Demo</title>
 <meta name="description" content="Identity-gated agent payments on Concordium: CIS-8004 badges, a zero-knowledge age proof, 0-fee x402 payments, settlement on Base and Solana, post-quantum receipts.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%279%27 fill=%27%232563eb%27/%3E%3Ctext x=%2716%27 y=%2722%27 font-size=%2717%27 font-weight=%27700%27 text-anchor=%27middle%27 font-family=%27sans-serif%27 fill=%27%23fff%27%3ED%3C/text%3E%3C/svg%3E">
+<link rel="icon" href="${FAVICON}">
 <style>
 :root{--text:#f8fafc;--soft:#c3d1e7;--muted:#9fb0cc;--link:#9cc5ff;--action:#2563eb;--action-hover:#1d4ed8;--ok:#34d399;--bad:#f87171;--warn:#fbbf24;--line:rgba(214,228,255,.12);--line-strong:rgba(214,228,255,.2);--pill:rgba(214,228,255,.1);--pill-hover:rgba(214,228,255,.16);--ivory:#f4f1e8;--ink:#0b1830;--control:#0a1a36;
 --edge:inset 0 1px 0 rgba(255,255,255,.14),inset 0 -1px 0 rgba(1,6,18,.3);--drop:0 10px 22px -14px rgba(1,6,18,.72);
@@ -18,7 +19,7 @@ a{color:var(--link);text-decoration:none}a:hover{text-decoration:underline}
 .top{position:sticky;top:0;z-index:30;background:rgba(5,16,36,.72);-webkit-backdrop-filter:blur(22px) saturate(135%);backdrop-filter:blur(22px) saturate(135%);border-bottom:1px solid var(--line)}
 .top .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:64px;flex-wrap:wrap;padding-top:8px;padding-bottom:8px}
 .brand{display:flex;align-items:center;gap:10px;color:var(--text);font-weight:750;font-size:19px;letter-spacing:-.04em}.brand:hover{text-decoration:none}
-.brand i{display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:var(--action);color:#fff;font-style:normal;font-size:17px;box-shadow:var(--edge)}
+.brand svg{flex:0 0 auto;width:34px;height:34px;border-radius:9px;box-shadow:var(--edge)}
 .brand small{font-weight:500;font-size:13px;letter-spacing:0;color:var(--muted);margin-left:2px}
 .status{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:var(--soft)}
 .chip{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;background:var(--pill);border:1px solid var(--line);font-size:12.5px;color:var(--soft);white-space:nowrap}
@@ -134,7 +135,7 @@ pre{background:rgba(2,9,24,.62);border:1px solid var(--line);border-radius:12px;
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}button{transition:none}.hp.ping i{animation:none}}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.top,.tabs{background:#06142b}}
 </style></head><body>
-<header class="top"><div class="wrap"><a class="brand" href="/"><i>D</i>DalloPay<small>Trusted Payment Agent · Concordium testnet</small></a>
+<header class="top"><div class="wrap"><a class="brand" href="/">${svg('icon', 34, 'hd')}DalloPay<small>Trusted Payment Agent · Concordium testnet</small></a>
 <div class="status"><div class="health" id="health" role="status" aria-label="Live health checks">
 <a class="hp" id="hpBadge" href="/api/health" target="_blank" title="Checking…"><i></i><span>Agent #1776 Badge</span></a>
 <a class="hp" id="hpRpc" href="/api/health" target="_blank" title="Checking…"><i></i><span>Testnet RPC</span></a>
