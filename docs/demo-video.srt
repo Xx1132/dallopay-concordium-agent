@@ -1,47 +1,59 @@
 1
-00:00:00,000 --> 00:00:06,000
+00:00:00,000 --> 00:00:05,890
 DalloPay: a trusted payment agent for AI agents, live on the Concordium testnet.
 
 2
-00:00:06,000 --> 00:00:12,700
-Checked live in the header: the agent's badge, the Concordium node, the cross-chain relayer.
+00:00:05,890 --> 00:00:11,990
+Checked live in the header: the badge, the node, the relayer, and x402 Doctor's verdict: verified.
 
 3
-00:00:12,700 --> 00:00:20,900
+00:00:11,990 --> 00:00:19,930
 One click. Both agents show a verified CIS-8004 badge; the buyer proves it is 18+ in zero knowledge.
 
 4
-00:00:20,900 --> 00:00:26,300
+00:00:19,930 --> 00:00:24,990
 The invoice is paid with x402 in a protocol-level token. The payer's fee: 0 CCD.
 
 5
-00:00:26,300 --> 00:00:33,200
+00:00:24,987 --> 00:00:29,290
 Only then is the merchant settled: real transactions on Base Sepolia and Solana devnet.
 
 6
-00:00:33,200 --> 00:00:35,700
+00:00:29,290 --> 00:00:31,330
 The Base Sepolia settlement transaction, on a public explorer.
 
 7
-00:00:35,700 --> 00:00:39,900
+00:00:31,330 --> 00:00:34,640
 The Solana devnet transfer. Its memo names the Concordium payment.
 
 8
-00:00:39,900 --> 00:00:57,900
+00:00:34,640 --> 00:00:43,270
 Three attacks on a fresh invoice: a replayed payment, one unit short, the wrong recipient. Each gets HTTP 402.
 
 9
-00:00:57,900 --> 00:01:07,200
-This seller's badge was revoked on chain: its invoice, x402 payment, Base and Solana settlement are refused.
+00:00:43,270 --> 00:00:47,980
+A seller whose badge was revoked on chain is refused on all three chains.
 
 10
-00:01:07,200 --> 00:01:15,800
-One click exports the audit evidence: hash-chained log, on-chain anchors, ML-DSA-65 signatures.
+00:00:47,980 --> 00:00:55,380
+Our open-source guard checks any x402 seller. Here: a production service with a Concordium mainnet badge.
 
 11
-00:01:15,800 --> 00:01:25,000
-Anyone can check that file: no DalloPay code, chain facts from the Concordium wallet-proxy.
+00:00:55,380 --> 00:01:02,450
+Every receipt has a Merkle proof. The browser recomputes the root and reads the anchor from the chain.
 
 12
-00:01:25,000 --> 00:01:30,000
+00:01:02,450 --> 00:01:10,770
+x402 Doctor's own Concordium seller check of our live x402 URL: badge verified, seller ZK proof verified.
+
+13
+00:01:10,770 --> 00:01:18,720
+Or sign it yourself: Connect Concordium Wallet, pay 0.1 test CCD over x402, or pin a card hash in CIS-8004.
+
+14
+00:01:18,720 --> 00:01:24,520
+A card hash pinned with setAgentURI in the official registry, here signed from our own test account.
+
+15
+00:01:24,520 --> 00:01:30,000
 DalloPay. Identity first. Then the money moves.

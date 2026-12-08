@@ -31,7 +31,7 @@
 
 **Live demo:** <https://dallopay-concordium-agent.nanna5934.workers.dev> · **API:** [`/openapi.json`](https://dallopay-concordium-agent.nanna5934.workers.dev/openapi.json) · **Threat model:** [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) · **Pitch deck:** [/deck](https://dallopay-concordium-agent.nanna5934.workers.dev/deck) ([PDF](docs/pitch-deck.pdf))
 
-**Demo video (90 s, the current build: one-click settlement, three attacks refused, kill switch, x402-guard on a mainnet-badged service, a Merkle inclusion proof in the browser and in a terminal):** [docs/demo-video.mp4](docs/demo-video.mp4) ([subtitles](docs/demo-video.srt)) · **The kill-switch flip recorded as it happened:** [docs/demo-video-v2.mp4](docs/demo-video-v2.mp4) · **First video (2 min 15 s):** [Watch on Google Drive](https://drive.google.com/file/d/1mVFY4ErosTGPyKLGWXy7Q4Xz9osXz4gf/view?usp=sharing)
+**Demo video (90 s, the current build: the x402 Doctor pill in the header, one-click settlement, three attacks refused, kill switch, x402-guard on a mainnet-badged service, a Merkle inclusion proof, x402 Doctor's live verdict in a terminal, and the Connect Concordium Wallet panel with a setAgentURI on the explorer):** [docs/demo-video.mp4](docs/demo-video.mp4) ([subtitles](docs/demo-video.srt)) · **The kill-switch flip recorded as it happened:** [docs/demo-video-v2.mp4](docs/demo-video-v2.mp4) · **First video (2 min 15 s):** [Watch on Google Drive](https://drive.google.com/file/d/1mVFY4ErosTGPyKLGWXy7Q4Xz9osXz4gf/view?usp=sharing)
 
 [![Live demo](docs/screenshots/00-hero.png)](https://dallopay-concordium-agent.nanna5934.workers.dev)
 
@@ -122,6 +122,11 @@ curl -s -X POST https://x402-doctor.fizzl.eu/api/v1/concordium/seller \
   -H 'content-type: application/json' -d '{"url":"https://dallopay-concordium-agent.nanna5934.workers.dev/x402/pay"}'
 ```
 
+or `node scripts/doctor-check.mjs [x402-url]`, which prints the same answer line by line and exits 0 only when both the
+badge and the seller proof are `verified`.
+
+[![x402 Doctor's seller check of the live x402 URL](docs/screenshots/21-x402-doctor-verified.png)](docs/screenshots/21-x402-doctor-verified.png)
+
 | What it checks | Its answer for DalloPay |
 | --- | --- |
 | The seller's agent card carries a Concordium badge (`concordium-badge/v1`) and lists this origin | yes: agent #1776, testnet registry `<12802,0>` |
@@ -150,6 +155,8 @@ Both were run on testnet from a second account of ours, standing in for a judge'
 [`7a117a85…841430`](https://ccdexplorer.io/testnet/transaction/7a117a85bc427bb7e2a23b2eb23b68f58cb489a400e9433df0d47f830e841430), `register` of test agent #2026 [`d7e3125b…a94bf1`](https://ccdexplorer.io/testnet/transaction/d7e3125bbfe75524dc7f394e29227708d96d4523a11844b4f1eef690d9a94bf1), then
 `setAgentURI` [`080546c2…76b314`](https://ccdexplorer.io/testnet/transaction/080546c273cf3504222a7eabc0ab6357933a0ebf41e261ba632446907f76b314); x402-guard PASS ([record](docs/proof/wallet-flows.json)). You
 pay the network fee yourself here; the sponsored 0-fee path is the server demo.
+
+[![The Connect Concordium Wallet panel](docs/screenshots/22-connect-wallet.png)](docs/screenshots/22-connect-wallet.png)
 
 ## What the agent does
 
