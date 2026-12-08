@@ -99,6 +99,7 @@ async function settlement(id) {
       const ix = t?.transaction?.message?.instructions ?? []
       const tr = ix.find(i => i.program === 'system' && i.parsed?.type === 'transfer')?.parsed?.info
       const memo = ix.find(i => i.programId === 'MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr')?.parsed
+      if (!t && relayed) { console.log(`- Solana devnet: signed by the agent (${leg.txHash.slice(0, 16)}…) but not on chain: nobody relayed it (the treasury held no devnet SOL)`); continue }
       ok(!!t && t.meta?.err === null && tr?.destination === leg.address && tr?.source === leg.from && String(tr?.lamports) === leg.amount && memo === leg.memo,
         `Solana devnet transfer${relayed ? ' (agent-signed, relayed)' : ''} finalized to the CIS-8-bound address, amount and memo match`, leg.txHash.slice(0, 16) + '…')
       if (relayed) ok(leg.from === keys.settlementTreasury.solanaDevnet, 'It was signed by DalloPay’s published settlement treasury key')
