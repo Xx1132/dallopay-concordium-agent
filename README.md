@@ -13,6 +13,15 @@ Everything below runs on Concordium **testnet** with test CCD. None of it is a m
 
 **New in this resubmission (December 8, 2026):**
 
+- **Badge kill switch across three chains (the red button on the live demo).** A test seller with its own
+  CIS-8004 badge (#2012) was paid on Concordium and settled on Base Sepolia and Solana devnet while its
+  badge was Active. Its owner then revoked the badge on chain ([`638bee98…93e43f`](https://ccdexplorer.io/testnet/transaction/638bee989ac2ebdf0e6e1a8da37327c9d578856a6a7cfc6ea6d4b2ca2f93e43f)).
+  From then on this agent refuses a new invoice, the x402 offer of an invoice issued before the revoke,
+  and the Base and Solana settlement of a payment that was already final on Concordium. The first refusal
+  was recorded **6 s after the revoke was finalized**; nothing was signed. No DalloPay server is told about
+  a revoke: the registry is read before every invoice, payment and settlement.
+  **Judge Kill-Switch Demo**, next to the main button, repeats the refused calls live.
+
 - **Identity-gated cross-chain settlement, with real Base Sepolia and Solana devnet transactions.** After the buyer agent's
   Concordium ID proof (age ≥ 18, zero knowledge), both agents' CIS-8004 badges and the x402 payment are
   final, DalloPay prices the invoice in USD at a live market quote and settles to the merchant's
@@ -36,7 +45,7 @@ Everything below runs on Concordium **testnet** with test CCD. None of it is a m
 
 **Live demo:** <https://dallopay-concordium-agent.nanna5934.workers.dev> · **Remote MCP:** `POST https://dallopay-concordium-agent.nanna5934.workers.dev/mcp` · **Agent card:** <https://dallopay-concordium-agent.nanna5934.workers.dev/.well-known/agent-card.json>
 
-**Demo video (2 min 15 s):** [Watch on Google Drive](https://drive.google.com/file/d/1mVFY4ErosTGPyKLGWXy7Q4Xz9osXz4gf/view?usp=sharing) ([repo file](docs/demo-video.mp4)) · **Pitch deck (6 slides):** <https://dallopay-concordium-agent.nanna5934.workers.dev/deck> · [PDF](docs/pitch-deck.pdf)
+**Demo video v2 (90 s, the redesigned demo: one-click settlement, explorers, kill switch, verifier):** [docs/demo-video-v2.mp4](docs/demo-video-v2.mp4) ([subtitles](docs/demo-video-v2.srt)) · **Earlier video (2 min 15 s):** [Watch on Google Drive](https://drive.google.com/file/d/1mVFY4ErosTGPyKLGWXy7Q4Xz9osXz4gf/view?usp=sharing) ([repo file](docs/demo-video.mp4)) · **Pitch deck (6 slides):** <https://dallopay-concordium-agent.nanna5934.workers.dev/deck> · [PDF](docs/pitch-deck.pdf)
 
 Screenshots of the live demo, taken with Playwright on the deployed Worker by clicking through every tab (December 8, 2026 KST):
 
@@ -45,6 +54,8 @@ Screenshots of the live demo, taken with Playwright on the deployed Worker by cl
 **① One click, 42 s: ZK proof → PLT payment → live quote → real Base Sepolia and Solana devnet settlement → post-quantum receipt**
 
 [![Identity-gated cross-chain settlement](docs/screenshots/07-cross-chain-settlement.png)](docs/screenshots/07-cross-chain-settlement.png)
+
+[![Badge kill switch: the seller's badge was revoked on chain; invoice, x402 offer, Base and Solana settlement refused](docs/screenshots/15-kill-switch.png)](docs/screenshots/15-kill-switch.png)
 
 | ② Pre-flight Guard refusals | ② Zero-knowledge 18+ proof, verified on chain |
 | --- | --- |
@@ -77,6 +88,7 @@ The transactions in these screenshots: settlement run payment [`567858eb…4e88b
 | 12 | **Identity-gated cross-chain settlement** | `POST /api/settlements {invoiceId}` re-checks five gates before anything moves: the Concordium payment is finalized and exact (re-read from chain), the seller's badge verifies, the payer is a CIS-8004 agent with a verified badge, the payer's Verify & Access age proof is attached to that invoice, and CIS-8 `owner_of_key` binds each destination key to the badge owner. Then the invoice is priced in USD: the median of several public market sources at that moment (CCD/USD, or EUR/USD for EUDemo, and SOL/USD), every source price written into the receipt. **Base Sepolia:** the treasury (an ERC-4337 SimpleAccount, user operation built and signed by hand, gas sponsored by Base's public Sepolia paymaster) calls `DalloTestSettlementDollar.settle(merchant, amount, memo)`, which credits tDUSD, a test dollar with no value, to the CIS-8-bound address and marks the memo used, so the chain itself refuses a second settlement of the same payment. **Solana devnet:** a System transfer + SPL Memo signed by the treasury key. Each memo is `dallopay:settle:v1:<receipt>:ccd:<Concordium tx>`. The receipt (`dallopay.settlement-receipt.v1`) lists the gates, both badges, the ZK anchor, the quote and each leg, names the asset of DalloPay's production catalog each leg stands for (`base:usdc`, `solana:sol`, read live from `dallopay.com/api/v1`), and is signed with ML-DSA-65 + Ed25519. |
 | 13 | **Ecosystem interop (guard on other teams' sellers)** | `POST /api/interop/check {url}` and MCP `check_x402_seller` run buyer #1981's guard on any live x402 resource without paying: an x402 v2 `PAYMENT-REQUIRED`, an exact offer on Concordium testnet, the CIS-8004 agent named in the seller's own card, that badge Active with its card hash matching the chain, the card bound to the seller's origin (byte-identical to the anchored card), **`payTo` equal to that agent's on-chain wallet**, then the spend mandate. Fail-closed: anything it cannot confirm is a refusal. `scripts/interop-run.mjs` pays the sellers that pass and records everything ([record](docs/proof/ecosystem-interop.json), live at `/api/interop/runs`). |
 | 14 | **Post-quantum attestations** | One seed (Worker secret) derives, by HKDF, an ML-DSA-65 key and an Ed25519 key. Each audit anchor is signed over its exact RegisterData bytes, each payment and settlement receipt over its canonical JSON. `/api/audit/anchors/{tx}` and `/api/receipts/{invoiceId}` return the on-chain match (RegisterData bytes, Merkle head, payment transfer) together with both signature checks; `/.well-known/attestation-keys.json` serves the keys and their fingerprint is pinned on chain with RegisterData. |
+| 15 | **Badge kill switch across chains** | The CIS-8004 badge is the switch, and its owner holds it. The seller's badge is re-read from the registry before an invoice is issued, before an x402 offer or a sponsored payment, and before any settlement leg is signed, so one `revoke` transaction stops Concordium payments and the Base and Solana legs together. `GET /api/kill-switch` shows a test seller (#2012) that was paid and settled while Active and then revoked by its owner; `POST /api/kill-switch/run` tries the real calls again (new invoice, x402 offer, settlement of an already-final payment) and reports each refusal with its audit entry. While a canary's badge is Active the run attempts nothing. |
 | 10 | **Anyone can pay, from any wallet** | Besides x402, a CCD invoice can be paid from any Concordium testnet account: send the amount to the merchant with the invoice id as the memo (the demo page has a Concordium Wallet for Web button and shows the address and memo to copy). The page finds the transfer in the merchant's finalized transactions and accepts it only if recipient, amount and memo match and the transaction was not used before (`POST /api/invoices/{id}/direct`). The payer pays its own fee on this path. |
 
 ## Architecture
@@ -237,6 +249,19 @@ node answers the Worker; public nodes often refuse or rate-limit Cloudflare addr
 submits the same bytes from the browser and `POST /api/settlements/{id}/confirm` has the agent read the
 transfer back and sign a confirmation. A leg is called settled only after it was read back from the chain.
 
+### Badge kill switch, and the run shown in demo video v2 (December 8, 2026)
+
+| Step | Transaction / record |
+| --- | --- |
+| Test seller (kill-switch canary) registered as CIS-8004 agent **#2012** by the account that owns #1776, card anchored | [`aea312a1…83793c`](https://ccdexplorer.io/testnet/transaction/aea312a12c16ea001b5ecfa9a093909ecdf2b89aceb9b6223fe6d7397583793c) |
+| While Active: x402 payment of 0.25 EUDemo by buyer #2008, with its ZK age proof | [`3d85437e…45a0af`](https://ccdexplorer.io/testnet/transaction/3d85437e1925a8f594d255c9b61673edd6cad30a1cc296dabced46c2af45a0af) |
+| While Active: that payment settled on Base Sepolia and on Solana devnet | [`0x95357c…fc03fa`](https://sepolia.basescan.org/tx/0x95357cc9c341a53d27f4d3ffb889b14efa4795b7c6425fac245d9d55e6fc03fa) · [`4zqiVopt…MWQuM7`](https://explorer.solana.com/tx/4zqiVoptt4UQEgqFdtr18X3qx6vPfFwi5kdh5GXsXXWtEFGm3Uu2RyGor4m9WdgnKkFhSiMD6gc1kEinJ4MWQuM7?cluster=devnet) |
+| While Active: a second payment by the same buyer, final on Concordium, not yet settled | [`92a66308…7cfc2d`](https://ccdexplorer.io/testnet/transaction/92a66308932d60891b30a39342df0b8e385c07f7e9a8e3620e945758777cfc2d) |
+| **The owner revokes badge #2012** (CIS-8004 `revoke`, 08:08:37 UTC) | [`638bee98…93e43f`](https://ccdexplorer.io/testnet/transaction/638bee989ac2ebdf0e6e1a8da37327c9d578856a6a7cfc6ea6d4b2ca2f93e43f) |
+| 6 s later, live: new invoice `403 guard_badge_active` (audit #292), x402 offer of an open invoice `403 guard_badge_active` (audit #293), settlement of the second payment `403 settlement_gate_seller_badge` (audit #295); no Base or Solana transaction signed | [docs/proof/kill-switch.json](docs/proof/kill-switch.json) · live: `curl -s $AGENT/api/kill-switch` |
+| Run recorded in demo video v2 (seller #1776, buyer #2008): x402 payment, ZK result | [`4c0a0670…4155bc`](https://ccdexplorer.io/testnet/transaction/4c0a067026f93865ce87299231b73d744a6220bba20d529afbb67ccbd94155bc) · [`bfef3f0d…c52e15`](https://ccdexplorer.io/testnet/transaction/bfef3f0dfc7b2621623a7fc0c0fc98e6b0bc21bd42ee70f3f2dea7a82fc52e15) |
+| Its settlement: $0.2714525 → 0.271452 tDUSD on Base Sepolia, 0.004566832 SOL on Solana devnet; receipt `DS-b486f6d5-4431-4e2a-8d10-0d16f1d62ed7` | [`0x3bcd9d…1120d8`](https://sepolia.basescan.org/tx/0x3bcd9ddf52ba408f841246b999279f4d67e1cfc170d96eed804703e9221120d8) · [`nPNcc2QJ…zgEzvr`](https://explorer.solana.com/tx/nPNcc2QJ7UmCpCwS3KghzmpXq4uwDS1r8gJjNWHLiCYoW895EJQhEip39CMtMe7o6wUAafD6qiVVdfph4zgEzvr?cluster=devnet) |
+
 ### PLT: EUDemo
 
 EUDemo is an allow-listed testnet PLT. A and B joined its allow list through Concordium's public
@@ -273,6 +298,7 @@ Every row is a command or a link, not a claim.
 | The buyer refuses bad sellers before signing | `node --test test/mandate.test.js` |
 | The audit log has not been edited | `GET /api/audit` recomputes the chain; `GET /api/audit/anchors/{tx}` re-reads the anchored bytes from chain |
 | The agents check each other | `node --test test/two-way.test.js`, and the receipt of [`6aceba62…cb7a2e`](https://ccdexplorer.io/testnet/transaction/6aceba622b576b064408f59678d2f4c3a2944e0f40d156acc952e6b43ecb7a2e) in [docs/proof](docs/proof/two-way-badge-x402.json) |
+| Revoking a badge stops Concordium payments and Base + Solana settlement | `curl -s $AGENT/api/kill-switch` (the registry state now, and the evidence); `curl -s -X POST $AGENT/api/kill-switch/run` repeats the refused calls; `curl -s -X POST $AGENT/api/settlements -H 'content-type: application/json' -d '{"invoiceId":"DP-18b5d29c-bc30-4697-8df7-2f17b0033918"}'` answers `403 settlement_gate_seller_badge`; offline: `node --test test/crosschain-pq.test.js` |
 | The operator can stop it | The kill-switch drill above, and its audit entries `agent.halted`, `payment.refused_halted`, `agent.resumed` |
 | Settlement only after every identity gate, only to CIS-8-bound wallets | `node --test test/crosschain-pq.test.js`; live: `curl -s $AGENT/api/settlements/gates/<invoice>`; a settlement's legs and signatures: `/api/settlements/<id>/verify` |
 | The Base settlement is real and happens once per payment | the `Settlement` event of [`0xf9f0e7b6…59fb7a`](https://sepolia.basescan.org/tx/0xf9f0e7b6e9b0f488a7c9170d57a17e26e0e6d0ec4ff97b29808542c0f559fb7a); `settled(keccak256(memo))` on the token; the verified source on Sourcify; `scripts/verify.mjs` reads the event from a public Base Sepolia node |
@@ -286,8 +312,8 @@ Node.js 22.13 or newer.
 
 ```sh
 npm ci
-npm test                      # 65 tests, offline, real ed25519 / ML-DSA-65 signatures and the official x402 rules
-npm run smoke:live            # GET-only checks of the deployed agent (no keys), 11 checks
+npm test                      # 67 tests, offline, real ed25519 / ML-DSA-65 signatures and the official x402 rules
+npm run smoke:live            # GET-only checks of the deployed agent (no keys), 12 checks
 npm run verify:live           # the independent verifier (Node 24+)
 npm start                     # http://localhost:8787 (read-only without keys)
 ```

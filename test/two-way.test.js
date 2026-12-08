@@ -69,3 +69,10 @@ test('the second buyer card (agent #2008, separate identity) still hashes to wha
   assert.equal(createHash('sha256').update(buyerCard2(ANCHORED_CARD.publicUrl)).digest('hex'), 'ee8b6e8f1c3a7ec229d3e357cd50f03deb2efcb34beabb378549f76d5eda5400')
   assert.equal(BUYER_2.agentId, 2008)
 })
+
+test('the kill-switch canary card still hashes to what agent #2012 anchored on chain (register aea312a1)', async () => {
+  const { canaryCard } = await import('../src/card.js')
+  const { ANCHORED_CARD } = await import('../src/config.js')
+  const { createHash } = await import('node:crypto')
+  assert.equal(createHash('sha256').update(canaryCard(ANCHORED_CARD.publicUrl)).digest('hex'), 'fd818c6e0f8f3fad3c175c35ac4abd32ed789d71070f6fdf3f002e67d0b6ac1c', 'card bytes changed: a canary registered with this card no longer verifies')
+})

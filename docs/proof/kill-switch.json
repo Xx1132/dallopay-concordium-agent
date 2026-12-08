@@ -1,0 +1,197 @@
+{
+  "configured": true,
+  "state": "tripped",
+  "checkedAt": "2026-12-08T08:14:34.549Z",
+  "canary": {
+    "agentId": 2012,
+    "badge": "JyP9Y3DseH6BkwNYab6a5",
+    "owner": "3adrt6QKPAHWjBE3f4GJMLmnUDyjssh5HtsXDde8Vy5Wi5xxPe",
+    "status": "Revoked",
+    "verified": false,
+    "registeredAt": "2026-12-08T07:44:15.033+00:00",
+    "revokedAt": "2026-12-08T08:08:37.033+00:00",
+    "revocationReason": "Kill-switch demo: owner revoked this seller badge",
+    "card": "https://dallopay-concordium-agent.nanna5934.workers.dev/.well-known/kill-switch-canary-card.json",
+    "registry": "12802,0",
+    "source": "https://agent-registry-mcp.concordium.com/mcp",
+    "registerTx": "aea312a12c16ea001b5ecfa9a093909ecdf2b89aceb9b6223fe6d7397583793c",
+    "registerExplorer": "https://ccdexplorer.io/testnet/transaction/aea312a12c16ea001b5ecfa9a093909ecdf2b89aceb9b6223fe6d7397583793c",
+    "revokeTx": "638bee989ac2ebdf0e6e1a8da37327c9d578856a6a7cfc6ea6d4b2ca2f93e43f",
+    "revokeExplorer": "https://ccdexplorer.io/testnet/transaction/638bee989ac2ebdf0e6e1a8da37327c9d578856a6a7cfc6ea6d4b2ca2f93e43f"
+  },
+  "before": {
+    "invoice": {
+      "id": "DP-3dccd464-1357-4608-a220-93c39c3cfa8c",
+      "badge": "JyP9Y3DseH6BkwNYab6a5",
+      "tokenId": 2012,
+      "payTo": "3adrt6QKPAHWjBE3f4GJMLmnUDyjssh5HtsXDde8Vy5Wi5xxPe",
+      "amount": "250000",
+      "asset": "EUDemo",
+      "decimals": 6,
+      "description": "Kill-switch canary: paid while the badge is Active",
+      "created": 1796715906,
+      "expires": 1796716806,
+      "status": "PAID",
+      "zkSession": "319ad8923eb098ab1243d813d95c4882",
+      "buyerBadgeRequired": true,
+      "payer": "36FGWWTNPzYMUPpvXpNCPaSU3NBqkvFUcdSe5P4ZvQC34tfesz",
+      "txHash": "3d85437e1925a8f594d255c9b61673edd6cad30a1cc296dabced46c2af45a0af",
+      "block": "58b6d93b3132b6639f62dd9c2d6b9989ba8de052b6c1847ab8c68a5516e2dcd8",
+      "settled": 1796715917,
+      "direct": null,
+      "amountDisplay": "0.25 EUDemo (250000 units)",
+      "x402Url": "https://dallopay-concordium-agent.nanna5934.workers.dev/x402/invoices/DP-3dccd464-1357-4608-a220-93c39c3cfa8c",
+      "explorer": "https://ccdexplorer.io/testnet/transaction/3d85437e1925a8f594d255c9b61673edd6cad30a1cc296dabced46c2af45a0af"
+    },
+    "settlement": {
+      "id": "DS-efe9b5a2-e46a-4b46-a353-ba77a15bc147",
+      "status": "SETTLED",
+      "destinations": [
+        {
+          "chain": "Base Sepolia",
+          "status": "settled",
+          "txHash": "0x95357cc9c341a53d27f4d3ffb889b14efa4795b7c6425fac245d9d55e6fc03fa",
+          "explorerUrl": "https://sepolia.basescan.org/tx/0x95357cc9c341a53d27f4d3ffb889b14efa4795b7c6425fac245d9d55e6fc03fa",
+          "amount": "271512",
+          "unit": "micro-tDUSD (6 decimals)",
+          "asset": "tDUSD"
+        },
+        {
+          "chain": "Solana devnet",
+          "status": "settled",
+          "txHash": "4zqiVoptt4UQEgqFdtr18X3qx6vPfFwi5kdh5GXsXXWtEFGm3Uu2RyGor4m9WdgnKkFhSiMD6gc1kEinJ4MWQuM7",
+          "explorerUrl": "https://explorer.solana.com/tx/4zqiVoptt4UQEgqFdtr18X3qx6vPfFwi5kdh5GXsXXWtEFGm3Uu2RyGor4m9WdgnKkFhSiMD6gc1kEinJ4MWQuM7?cluster=devnet",
+          "amount": "4564769",
+          "unit": "lamports",
+          "asset": "SOL"
+        }
+      ]
+    }
+  },
+  "pending": {
+    "invoice": {
+      "id": "DP-18b5d29c-bc30-4697-8df7-2f17b0033918",
+      "badge": "JyP9Y3DseH6BkwNYab6a5",
+      "tokenId": 2012,
+      "payTo": "3adrt6QKPAHWjBE3f4GJMLmnUDyjssh5HtsXDde8Vy5Wi5xxPe",
+      "amount": "250000",
+      "asset": "EUDemo",
+      "decimals": 6,
+      "description": "Kill-switch canary: paid while the badge is Active",
+      "created": 1796715959,
+      "expires": 1796716859,
+      "status": "PAID",
+      "zkSession": "8f938a96f9e4acd8c73b8fe691e047fd",
+      "buyerBadgeRequired": true,
+      "payer": "36FGWWTNPzYMUPpvXpNCPaSU3NBqkvFUcdSe5P4ZvQC34tfesz",
+      "txHash": "92a66308932d60891b30a39342df0b8e385c07f7e9a8e3620e945758777cfc2d",
+      "block": "77920db8ada6ee6f8fbf737e432720830358b927fdc43a6e2df888cbf8b52ec5",
+      "settled": 1796715968,
+      "direct": null,
+      "amountDisplay": "0.25 EUDemo (250000 units)",
+      "x402Url": "https://dallopay-concordium-agent.nanna5934.workers.dev/x402/invoices/DP-18b5d29c-bc30-4697-8df7-2f17b0033918",
+      "explorer": "https://ccdexplorer.io/testnet/transaction/92a66308932d60891b30a39342df0b8e385c07f7e9a8e3620e945758777cfc2d"
+    },
+    "gates": [
+      {
+        "id": "payment_final",
+        "label": "Concordium payment is finalized and pays this invoice exactly (re-read from the chain)",
+        "pass": true,
+        "detail": "92a66308932d6089… finalized"
+      },
+      {
+        "id": "seller_badge",
+        "label": "Seller CIS-8004 badge #2012 is Active and its card hash matches the chain",
+        "pass": false,
+        "detail": "Revoked"
+      },
+      {
+        "id": "buyer_badge",
+        "label": "Buyer is a CIS-8004 agent with a verified badge",
+        "pass": true,
+        "detail": "#2008 JyP9XxqwvB6USSRWFAx2U"
+      },
+      {
+        "id": "zk_age_18",
+        "label": "Buyer’s Verify & Access proof (age ≥ 18, zero-knowledge) is verified for this invoice",
+        "pass": true,
+        "detail": "VERIFIED; audit anchor aeb6e83d57aacd03…"
+      },
+      {
+        "id": "cis8_solana",
+        "label": "CIS-8 binds the Solana payout key to the badge owner",
+        "pass": true,
+        "detail": "3adrt6QKPAHWjBE3f4GJMLmnUDyjssh5HtsXDde8Vy5Wi5xxPe"
+      },
+      {
+        "id": "cis8_base",
+        "label": "CIS-8 binds the Base (EVM) payout key to the badge owner",
+        "pass": true,
+        "detail": "3adrt6QKPAHWjBE3f4GJMLmnUDyjssh5HtsXDde8Vy5Wi5xxPe"
+      }
+    ]
+  },
+  "open": {
+    "id": "DP-d3bebe6d-b2d8-4cb8-a5bd-1847a5ad79a5",
+    "badge": "JyP9Y3DseH6BkwNYab6a5",
+    "tokenId": 2012,
+    "payTo": "3adrt6QKPAHWjBE3f4GJMLmnUDyjssh5HtsXDde8Vy5Wi5xxPe",
+    "amount": "250000",
+    "asset": "EUDemo",
+    "decimals": 6,
+    "description": "Kill-switch canary: issued while the badge is Active, never paid",
+    "created": 1796717288,
+    "expires": 1796718188,
+    "status": "OPEN",
+    "zkSession": null,
+    "buyerBadgeRequired": false,
+    "payer": null,
+    "txHash": null,
+    "block": null,
+    "settled": null,
+    "direct": null,
+    "amountDisplay": "0.25 EUDemo (250000 units)",
+    "x402Url": "https://dallopay-concordium-agent.nanna5934.workers.dev/x402/invoices/DP-d3bebe6d-b2d8-4cb8-a5bd-1847a5ad79a5",
+    "explorer": null
+  },
+  "lastRun": {
+    "at": "2026-12-08T08:08:43.097Z",
+    "ms": 2943,
+    "invoice": {
+      "blocked": true,
+      "status": 403,
+      "code": "guard_badge_active",
+      "message": "CIS-8004 badge status is Active",
+      "audit": 292
+    },
+    "payment": {
+      "invoice": "DP-d3bebe6d-b2d8-4cb8-a5bd-1847a5ad79a5",
+      "blocked": true,
+      "status": 403,
+      "code": "guard_badge_active",
+      "message": "CIS-8004 badge status is Active",
+      "audit": 293
+    },
+    "paymentLive": true,
+    "settlement": {
+      "blocked": true,
+      "status": 403,
+      "code": "settlement_gate_seller_badge",
+      "message": "Seller CIS-8004 badge #2012 is Active and its card hash matches the chain",
+      "audit": 295,
+      "invoice": "DP-18b5d29c-bc30-4697-8df7-2f17b0033918",
+      "legs": [
+        {
+          "chain": "Base Sepolia",
+          "signed": false
+        },
+        {
+          "chain": "Solana devnet",
+          "signed": false
+        }
+      ]
+    },
+    "firstRefusalAt": "2026-12-08T08:08:43.097Z"
+  },
+  "tryIt": "curl -s -X POST https://dallopay-concordium-agent.nanna5934.workers.dev/api/settlements -H 'content-type: application/json' -d '{\"invoiceId\":\"DP-18b5d29c-bc30-4697-8df7-2f17b0033918\"}'"
+}

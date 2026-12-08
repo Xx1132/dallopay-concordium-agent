@@ -61,6 +61,14 @@ await check('interop_record', async () => {
   if (!r.recorded) throw Error('no recorded interop run')
   return r.summary
 })
+// The kill-switch canary: revoked on chain by its owner, so the settlement gate of its pending payment fails.
+await check('badge_kill_switch', async () => {
+  const k = await (await get('/api/kill-switch')).json()
+  if (!k.configured) throw Error('no canary configured')
+  const gate = k.pending?.gates?.find(g => g.id === 'seller_badge')
+  if (k.state === 'tripped' && (gate?.pass !== false || !k.lastRun?.settlement?.blocked)) throw Error('a revoked seller is not refused')
+  return {state: k.state, agent: k.canary.agentId, status: k.canary.status, sellerGate: gate?.pass, revokeTx: k.canary.revokeTx}
+})
 await check('settlements_listed', async () => (await (await get('/api/settlements')).json()).length)
 for (const r of results) console.log(`${r.pass ? 'PASS' : 'FAIL'} ${r.id} ${JSON.stringify(r.detail)}`)
 process.exit(results.every(r => r.pass) ? 0 : 1)

@@ -108,14 +108,15 @@ export function createSettlement({store, chain, audit, reg, resolve, keys, solan
       return {invoice: invoiceId, ok: g.ok, checks: g.checks}
     },
 
-    async settle(invoiceId, {chains = ['base', 'solana'], ip, solanaBlockhash} = {}) {
+    async settle(invoiceId, {chains = ['base', 'solana'], ip, solanaBlockhash, budget = true} = {}) {
       const inv = store.invoice(invoiceId)
       if (!inv) throw new HttpError(404, 'unknown_invoice', 'Unknown invoice')
       const done = store.one('SELECT * FROM settlements WHERE invoice=?', invoiceId)
       if (done) return {...view(done), reused: true}
       if (solanaBlockhash != null) { try { solanaKey(String(solanaBlockhash)) } catch { throw new HttpError(400, 'invalid_blockhash', 'solanaBlockhash must be a base58 Solana blockhash') } }
       if (ip && store.hit('settle:' + ip, 3600) > 12) throw new HttpError(429, 'rate_limited', 'Too many settlements from this address; try again later')
-      if (store.hit('settle-day', 86400) > 60) throw new HttpError(429, 'rate_limited', 'Daily settlement budget reached')
+      // budget:false is the kill-switch demo retrying a settlement it expects to be refused; it has its own limit.
+      if (budget && store.hit('settle-day', 86400) > 60) throw new HttpError(429, 'rate_limited', 'Daily settlement budget reached')
       const g = await gates(inv)
       if (!g.ok) {
         const failed = g.checks.filter(c => !c.pass)

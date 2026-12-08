@@ -1,0 +1,47 @@
+1
+00:00:00,000 --> 00:00:06,000
+DalloPay's trusted payment agent for AI agents, live on the Concordium testnet.
+
+2
+00:00:06,000 --> 00:00:15,000
+10 teams' sellers checked · Base + Solana settlement · ML-DSA-65 signatures · 0 CCD fee
+
+3
+00:00:15,000 --> 00:00:25,500
+One click. Both agents show a verified CIS-8004 badge; the buyer proves it is 18+ in zero knowledge.
+
+4
+00:00:25,500 --> 00:00:33,500
+The invoice is paid with x402 in a protocol-level token. The payer's fee: 0 CCD.
+
+5
+00:00:33,500 --> 00:00:43,000
+Only then is the merchant settled: real transactions on Base Sepolia and Solana devnet.
+
+6
+00:00:43,000 --> 00:00:48,000
+The Base Sepolia settlement transaction, on a public explorer.
+
+7
+00:00:48,000 --> 00:00:55,000
+The Solana devnet transfer. Its memo names the Concordium payment.
+
+8
+00:00:55,000 --> 00:01:00,500
+Interop: 10 other teams' x402 sellers checked. 3 paid, 6 refused before signing.
+
+9
+00:01:00,500 --> 00:01:04,800
+Kill switch. This test seller's CIS-8004 badge is Active: settlement would run.
+
+10
+00:01:04,800 --> 00:01:15,000
+The owner revokes the badge on chain. Invoice, x402 payment, Base and Solana settlement: all refused.
+
+11
+00:01:15,000 --> 00:01:25,000
+Don't trust us. One script, no dependencies: three chains re-read, post-quantum signatures checked.
+
+12
+00:01:25,000 --> 00:01:30,000
+DalloPay. Identity first. Then the money moves.

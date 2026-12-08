@@ -78,7 +78,7 @@ export async function resolveBadge(badge, {tool = callRegistryTool, fetchCard = 
     badge, tokenId, owner, agentWallet, status: record.status, agentUri: record.agent_uri,
     metadataHash: record.metadata_hash_hex, card, checks,
     verified: Object.values(checks).every(Boolean),
-    registeredAt: record.registered_at, source: TESTNET.registryMcp
+    registeredAt: record.registered_at, revokedAt: record.revoked_at ?? null, revocationReason: record.revocation_reason ?? null, source: TESTNET.registryMcp
   }
 }
 

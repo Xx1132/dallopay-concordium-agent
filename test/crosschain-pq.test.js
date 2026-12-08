@@ -381,3 +381,76 @@ test('seller guard over HTTP: /api/interop/check returns the verdict and writes 
   assert.equal(audit.entries.at(-1).type, 'interop.checked')
   t.close()
 })
+
+// ---- Kill switch on the badge --------------------------------------------------------------------
+const CANARY = 'canary-badge-2099'
+function canaryApp() {
+  const state = {status: 'Active'}
+  const solana = fakeSolana(), aa = fakeAa()
+  const canary = () => badgeRecord({badge: CANARY, tokenId: 2099, status: state.status, verified: state.status === 'Active', revokedAt: state.status === 'Active' ? null : '2026-12-08T10:00:00.000+00:00',
+    revocationReason: state.status === 'Active' ? null : 'kill-switch demo', checks: {...badgeRecord().checks, status_active: state.status === 'Active'}})
+  const t = testApp({
+    adminToken: 'tok',
+    owners: {[PAYER]: [{tokenId: 1981, status: 'Active', badge: BUYER_BADGE}]},
+    record: badge => badge === BUYER_BADGE ? badgeRecord({badge, tokenId: 1981, owner: PAYER, agentWallet: PAYER}) : badge === CANARY ? canary() : badgeRecord(),
+    extra: {attestationSeed: SEED, settlementKeys: pub, solana, evm: fakeEvm(), aa, quote: fakeQuote, catalog: fakeCatalog}
+  })
+  return {...t, solana, aa, state}
+}
+
+test('kill switch: a seller paid and settled while its badge is Active is refused an invoice, an x402 offer and Base + Solana settlement once the badge is Revoked; nothing is signed', async () => {
+  const t = canaryApp()
+  const admin = body => t.call('/api/admin/kill-switch', {method: 'PUT', body: JSON.stringify(body), headers: {authorization: 'Bearer tok'}})
+  const settled = await paidInvoice(t, {badge: CANARY, amount: '0.05', zkSession: verifiedZk(t.store)})
+  assert.equal((await post(t.call, '/api/settlements', {invoiceId: settled.id})).status, 201)
+  const pending = await paidInvoice(t, {badge: CANARY, amount: '0.05', zkSession: verifiedZk(t.store)})
+  const open = (await (await post(t.call, '/api/invoices', {badge: CANARY, amount: '0.05'})).json()).invoice
+  assert.equal((await t.call('/api/kill-switch')).status, 200)
+  assert.equal((await (await t.call('/api/kill-switch')).json()).configured, false)
+  assert.equal((await t.call('/api/admin/kill-switch', {method: 'PUT', body: JSON.stringify({badge: CANARY})})).status, 401, 'operator token required')
+  assert.equal((await admin({badge: CANARY, settledInvoice: settled.id, pendingInvoice: pending.id, openInvoice: open.id})).status, 200)
+  const other = (await (await post(t.call, '/api/invoices', {amount: '0.05'})).json()).invoice
+  assert.equal((await admin({pendingInvoice: other.id})).status, 400, 'an invoice of another badge is not the canary’s')
+  assert.equal((await admin({revokeTx: 'ab'.repeat(32)})).status, 400, 'a transaction the chain does not know is not accepted as the revoke')
+
+  // Armed: nothing is attempted, and the pending payment's gates hold.
+  const signedBefore = {aa: t.aa.sent.length, sol: t.solana.sent?.length ?? null, invoices: (await (await t.call('/api/invoices')).json()).length}
+  const armed = await (await post(t.call, '/api/kill-switch/run', {})).json()
+  assert.equal(armed.state, 'armed')
+  assert.equal(armed.attempted, false)
+  assert.ok(armed.pending.gates.every(g => g.pass), JSON.stringify(armed.pending.gates))
+  assert.equal(armed.before.settlement.destinations.filter(l => l.status === 'settled').length, 2)
+  assert.equal(armed.lastRun, null)
+
+  // The owner revokes the badge on chain. No call tells the agent.
+  t.state.status = 'Revoked'
+  assert.equal((await (await t.call('/api/kill-switch?gates=0')).json()).state, 'tripped')
+  const res = await post(t.call, '/api/kill-switch/run', {})
+  const tripped = await res.json()
+  assert.equal(res.status, 200, JSON.stringify(tripped))
+  assert.equal(tripped.attempted, true)
+  assert.equal(tripped.canary.revocationReason, 'kill-switch demo')
+  const run = tripped.lastRun
+  assert.deepEqual([run.invoice.blocked, run.invoice.status, run.invoice.code], [true, 403, 'guard_badge_active'])
+  assert.deepEqual([run.payment.blocked, run.payment.status, run.payment.code, run.paymentLive], [true, 403, 'guard_badge_active', true])
+  assert.deepEqual([run.settlement.blocked, run.settlement.status, run.settlement.code], [true, 403, 'settlement_gate_seller_badge'])
+  assert.deepEqual(run.settlement.legs, [{chain: 'Base Sepolia', signed: false}, {chain: 'Solana devnet', signed: false}])
+  assert.equal(tripped.pending.gates.find(g => g.id === 'seller_badge').pass, false)
+  assert.ok(tripped.pending.gates.filter(g => g.id !== 'seller_badge').every(g => g.pass), 'only the seller badge gate fails')
+  // Nothing new was signed or issued, and the public endpoints refuse the same way.
+  assert.equal(t.aa.sent.length, signedBefore.aa)
+  if (signedBefore.sol != null) assert.equal(t.solana.sent.length, signedBefore.sol)
+  assert.equal((await (await t.call('/api/invoices')).json()).length, signedBefore.invoices)
+  const direct = await post(t.call, '/api/settlements', {invoiceId: pending.id})
+  assert.equal(direct.status, 403)
+  assert.equal((await direct.json()).error, 'settlement_gate_seller_badge')
+  assert.equal((await post(t.call, '/api/invoices', {badge: CANARY, amount: '0.05'})).status, 403)
+  const kinds = (await (await t.call('/api/audit')).json()).entries.map(e => e.type)
+  assert.ok(kinds.includes('killswitch.configured') && kinds.includes('settlement.blocked') && kinds.includes('guard.blocked'))
+  // DalloPay's own badge is untouched: its invoices still issue.
+  assert.equal((await post(t.call, '/api/invoices', {amount: '0.05'})).status, 201)
+  // The first refusal time is kept across runs.
+  const again = await (await post(t.call, '/api/kill-switch/run', {})).json()
+  assert.equal(again.lastRun.firstRefusalAt, run.firstRefusalAt)
+  t.close()
+})

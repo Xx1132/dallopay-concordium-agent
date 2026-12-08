@@ -46,6 +46,28 @@ button.danger{background:rgba(248,113,113,.1);color:#fecaca;border-color:rgba(24
 button:disabled{opacity:.5;cursor:not-allowed;transform:none}
 button.cta{min-height:52px;padding:12px 22px;font-size:16px;border-radius:14px;display:inline-flex;align-items:center;gap:10px;box-shadow:var(--edge),0 14px 30px -16px rgba(37,99,235,.9)}
 button.cta.ghost{box-shadow:var(--edge)}
+button.cta.kill{background:linear-gradient(180deg,rgba(248,113,113,.26),rgba(220,38,38,.2));color:#fff;border-color:rgba(248,113,113,.62);box-shadow:var(--edge),0 14px 30px -16px rgba(239,68,68,.95)}
+button.cta.kill:hover{background:linear-gradient(180deg,rgba(248,113,113,.36),rgba(220,38,38,.3));border-color:rgba(252,165,165,.85)}
+button.cta.kill .dot{width:10px;height:10px;border-radius:50%;background:#f87171;box-shadow:0 0 0 4px rgba(248,113,113,.22)}
+.cta-links{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;margin-top:14px;font-size:14.5px}
+.cta-links button{min-height:0;padding:0;background:none;border:0;box-shadow:none;color:var(--link);font-weight:600;font-size:inherit;text-decoration:underline;text-underline-offset:3px}.cta-links button:hover{background:none;color:#cfe3ff}
+.killwrap{padding:0 0 26px}.killcard{border-color:rgba(248,113,113,.34)}.killcard.armed{border-color:rgba(52,211,153,.3)}
+.khead{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-bottom:6px}.khead h2{margin:0}
+.kstate{display:inline-flex;align-items:center;gap:8px;padding:5px 13px;border-radius:999px;font-size:12.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border:1px solid}
+.kstate::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.kstate.tripped{color:#fecaca;background:rgba(248,113,113,.14);border-color:rgba(248,113,113,.4)}.kstate.armed{color:#a7f3d0;background:rgba(52,211,153,.12);border-color:rgba(52,211,153,.34)}
+.kgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.92fr) minmax(0,1.16fr);gap:14px;margin:16px 0 6px}
+.kcol{padding:16px 16px 12px;border-radius:16px;background:rgba(214,228,255,.05);border:1px solid var(--line);min-width:0}
+.kcol.switch.on{background:rgba(248,113,113,.09);border-color:rgba(248,113,113,.36)}.kcol.now.on{border-color:rgba(248,113,113,.36)}
+.kcol ul{list-style:none;margin:10px 0 0;padding:0}.kcol li{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line)}.kcol li:first-child{border-top:0}
+.kcol li i{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;font-style:normal;font-weight:800;font-size:13px}
+.kcol li.pass i{background:rgba(52,211,153,.16);color:#6ee7b7}.kcol li.stop i{background:rgba(248,113,113,.2);color:#fca5a5}.kcol li.wait i{background:var(--pill);color:var(--muted)}
+.kcol li b{display:block;font-size:14.5px;font-weight:650}.kcol li span{display:block;font-size:12.5px;color:var(--muted);overflow-wrap:anywhere;line-height:1.45}
+.kcol li.stop b{color:#fecaca}
+.kbig{margin:10px 0 4px;font-size:22px;line-height:1.15;font-weight:740;letter-spacing:-.02em}.kcol.switch.on .kbig{color:#fecaca}
+.kmeta{font-size:13px;color:var(--soft);line-height:1.55;overflow-wrap:anywhere}
+.kfoot{margin:12px 0 0;font-size:13px;color:var(--muted)}.kfoot summary{cursor:pointer;color:var(--link);font-weight:600}
+@media(max-width:980px){.kgrid{grid-template-columns:1fr}}
 .tabs{position:sticky;top:64px;z-index:20;padding:10px 0;background:linear-gradient(180deg,rgba(5,16,36,.86),rgba(5,16,36,.62));-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .tablist{display:flex;gap:6px;flex-wrap:wrap;padding:4px;border-radius:16px;background:rgba(214,228,255,.06);width:fit-content;max-width:100%}
 .tablist button{min-height:38px;padding:7px 14px;border-radius:12px;background:transparent;color:var(--soft);border:0;box-shadow:none;font-weight:600;font-size:14px;white-space:nowrap}
@@ -94,8 +116,9 @@ pre{background:rgba(2,9,24,.62);border:1px solid var(--line);border-radius:12px;
 <span class="kicker">Concordium Trusted Agents · live on testnet</span>
 <h1>Identity first.<br><em>Then the money moves.</em></h1>
 <p class="sub">A payment agent for AI agents on Concordium. Both sides show a verified CIS-8004 badge, the buyer proves its age in zero knowledge, the payment costs the payer 0 CCD, and the merchant is settled on Base and Solana, with a post-quantum receipt for every step.</p>
-<div class="cta-row"><button class="cta" onclick="runFromHero()"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5-11-6.5Z"/></svg>Run One-Click Settlement</button><button class="cta ghost" onclick="goTab('audit',true)">Verify it yourself</button><a href="/deck" style="margin-left:6px">Pitch deck →</a></div>
-<p class="fine">About 45 seconds · testnet only · every result links to a public explorer</p>
+<div class="cta-row"><button class="cta" onclick="runFromHero()"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5-11-6.5Z"/></svg>Run One-Click Settlement</button><button class="cta kill" id="killBtn" onclick="killDemo()"><span class="dot" aria-hidden="true"></span>Judge Kill-Switch Demo</button></div>
+<div class="cta-links"><button onclick="goTab('audit',true)">Verify it yourself</button><a href="/deck">Pitch deck →</a></div>
+<p class="fine">Settlement: about 45 seconds. Kill switch: revoke a seller's badge on chain and its invoices, x402 payments and Base + Solana settlement stop. Testnet only.</p>
 </div>
 <div class="kpis" aria-label="Key results">
 <button class="kpi" onclick="goTab('interop',true)"><div class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="4.5" cy="6" r="1.8"/><circle cx="19.5" cy="6" r="1.8"/><circle cx="4.5" cy="18" r="1.8"/><circle cx="19.5" cy="18" r="1.8"/><path d="M9.6 10.3 6 7.2M14.4 10.3 18 7.2M9.6 13.7 6 16.8M14.4 13.7 18 16.8"/></svg></div><b id="kpiTeams">10</b><span>teams' x402 sellers checked</span><small id="kpiTeamsSub">3 paid · 6 refused before signing</small></button>
@@ -103,6 +126,8 @@ pre{background:rgba(2,9,24,.62);border:1px solid var(--line);border-radius:12px;
 <button class="kpi" onclick="goTab('audit',true)"><div class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v6c0 4.2 2.9 7.6 7 9 4.1-1.4 7-4.8 7-9V6l-7-3Z"/><path d="m9 12 2.2 2.2L15.2 10"/></svg></div><b>ML-DSA-65</b><span>post-quantum signatures</span><small>FIPS 204 + Ed25519 on every receipt and audit anchor; key pinned on chain</small></button>
 <button class="kpi" onclick="goTab('x402',true)"><div class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M9.5 9.2c0-1.4 1.1-2.2 2.5-2.2s2.5.8 2.5 2.2v5.6c0 1.4-1.1 2.2-2.5 2.2s-2.5-.8-2.5-2.2Z"/></svg></div><b>0 CCD</b><span>payer fee</span><small>x402 with V1 sponsored transactions, in CCD and in a PLT</small></button>
 </div></div></section>
+
+<section class="killwrap" id="kill" hidden aria-live="polite"><div class="wrap"><div class="card killcard" id="killCard"><div id="killOut"></div></div></div></section>
 
 <nav class="tabs" id="tabs" aria-label="Sections"><div class="wrap"><div class="tablist" role="tablist">
 <button role="tab" id="tabbtn-flow" aria-controls="tab-flow" aria-selected="true" onclick="goTab('flow')"><span class="n">①</span>One-Click Flow</button>
@@ -274,12 +299,48 @@ async function zkProve(){busy($('zkWalletBtn'),async()=>{if(!window.concordium){
 const mod=await import('/zk-wallet.js');const presentation=await mod.prove(ZK.request);const r=await api('/api/zk/verify',{method:'POST',body:JSON.stringify({sessionId:ZK.sessionId,presentation})});$('zkOut').insertAdjacentHTML('beforeend',pre(r.body))})}
 async function loadPlt(){busy(event?.target,async()=>{const {body}=await api('/api/plt');$('pltOut').innerHTML='<table><tr><th>token</th><th>name</th><th>decimals</th><th>paused</th></tr>'+body.slice(0,12).map(t=>'<tr><td>'+esc(t.tokenId)+'</td><td>'+esc(t.name)+'</td><td>'+t.decimals+'</td><td>'+t.paused+'</td></tr>').join('')+'</table>'})}
 async function mcpList(){busy(event?.target,async()=>{const r=await fetch('/mcp',{method:'POST',headers:{'content-type':'application/json',accept:'application/json, text/event-stream'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/list'})});const j=await r.json();$('mcpOut').innerHTML=pre(j.result?.tools?.map(t=>t.name)??j)})}
+let KT=null;
+const KGATE={payment_final:'Concordium payment finalized',seller_badge:'Seller badge Active, card hash matches',buyer_badge:'Buyer badge verified',zk_age_18:'ZK proof: buyer is 18 or older',cis8_solana:'CIS-8 binds the Solana payout key',cis8_base:'CIS-8 binds the Base payout key'};
+const killTop=()=>{const p=$('kill');window.scrollTo({top:Math.max(0,p.getBoundingClientRect().top+window.scrollY-78),behavior:'auto'})};
+const utc=t=>t?new Date(t).toISOString().slice(11,19)+' UTC':'—';
+const krow=(cls,label,detail)=>'<li class="'+cls+'"><i>'+(cls==='pass'?'✓':cls==='stop'?'✕':'·')+'</i><div><b>'+label+'</b>'+(detail?'<span>'+detail+'</span>':'')+'</div></li>';
+const ext=(u,h)=>u?'<a target=_blank href="'+esc(u)+'">'+short(h)+' ↗</a>':short(h);
+function killRender(d){const c=d.canary,trip=d.state==='tripped',run=d.lastRun,b=d.before||{},dest=(b.settlement&&b.settlement.destinations)||[];
+$('killCard').className='card killcard'+(trip?'':' armed');
+const before='<div class="kcol"><span class="eyebrow">Before · badge Active</span><ul>'+
+krow(b.invoice&&b.invoice.txHash?'pass':'wait','Paid on Concordium',b.invoice&&b.invoice.txHash?'x402, payer fee 0 CCD · '+tx(b.invoice.txHash):'no payment recorded')+
+(dest.length?dest.map(l=>krow(l.status==='settled'?'pass':'wait','Settled on '+esc(l.chain),l.txHash?esc(l.status)+' · '+ext(l.explorerUrl,l.txHash):esc(l.status))).join(''):krow('wait','Cross-chain settlement','none recorded'))+'</ul></div>';
+const sw='<div class="kcol switch'+(trip?' on':'')+'"><span class="eyebrow">The switch · on Concordium</span>'+(trip?
+'<div class="kbig">Badge #'+esc(c.agentId)+' revoked</div><div class="kmeta">by its owner at <b>'+utc(c.revokedAt)+'</b>'+(c.revocationReason?' · “'+esc(c.revocationReason)+'”':'')+'<br>'+(c.revokeTx?'CIS-8004 <code>revoke</code> '+tx(c.revokeTx)+'<br>':'')+'Registry '+esc(c.registry)+' · <a target=_blank href="/api/badge/'+esc(c.badge)+'">live record ↗</a><br>No DalloPay server was told. This agent re-reads the registry before every invoice, payment and settlement.</div>':
+'<div class="kbig">Badge #'+esc(c.agentId)+' is Active</div><div class="kmeta">Owner '+acct(c.owner)+' can revoke it with one CIS-8004 <code>revoke</code> transaction.<br><span id="killWatch">Watching the registry every 2 seconds…</span></div>')+'</div>';
+const g=(d.pending&&d.pending.gates)||[],s=run&&run.settlement,sellerGate=g.find(x=>x.id==='seller_badge');
+const now='<div class="kcol now'+(trip?' on':'')+'"><span class="eyebrow">Now · live, checked '+utc(run&&trip?run.at:d.checkedAt)+'</span><ul>'+(trip&&run?
+krow(run.invoice.blocked?'stop':'pass','New invoice '+(run.invoice.blocked?'refused':'issued'),run.invoice.blocked?'HTTP '+run.invoice.status+' <code>'+esc(run.invoice.code)+'</code> · audit #'+esc(run.invoice.audit):'')+
+(run.payment?krow(run.payment.blocked?'stop':'pass','x402 payment offer '+(run.payment.blocked?'refused':'issued'),'HTTP '+run.payment.status+' <code>'+esc(run.payment.code)+'</code> · no payment requirements, nothing to sign'+(run.paymentLive?'':' · recorded while that invoice was open')):'')+
+(s?s.legs.map(l=>krow(s.blocked?'stop':'pass',esc(l.chain)+' settlement '+(s.blocked?'refused':'ran'),s.blocked?'HTTP '+s.status+' <code>'+esc(s.code)+'</code> · nothing signed · audit #'+esc(s.audit):'')).join(''):''):
+(g.length?g.map(x=>krow(x.pass?'pass':'stop',KGATE[x.id]||esc(x.label),x.id==='seller_badge'?'#'+esc(c.agentId)+' · '+esc(x.detail):'')).join('')+krow('pass','Settlement would run','every gate holds for the pending payment'):krow('wait','Gates not read yet','')))+'</ul></div>';
+const lag=trip&&run&&run.firstRefusalAt&&c.revokedAt?Math.round((new Date(run.firstRefusalAt)-new Date(c.revokedAt))/1000):null;
+$('killOut').innerHTML='<div class="khead"><span class="kstate '+(trip?'tripped':'armed')+'">'+(trip?'Kill switch tripped':'Armed · badge Active')+'</span><h2>'+(trip?'Badge revoked: money stopped on three chains':'Revoke this badge and the money stops')+'</h2></div>'+
+'<p class="lead">Test seller <b>#'+esc(c.agentId)+'</b> (<code>'+esc(c.badge)+'</code>) is a real CIS-8004 agent, separate from DalloPay’s own badge #1776. '+(trip?'It was paid and settled while Active. Then its owner revoked the badge on chain, and every call below was refused just now'+(lag!=null&&lag>=0&&lag<600?'; the first refusal came <b>'+lag+'&nbsp;s</b> after the revoke was finalized':'')+'.':'Every gate for its pending payment holds, so settlement would run. The moment the owner revokes the badge, this panel turns red.')+'</p>'+
+'<div class="kgrid">'+before+sw+now+'</div>'+
+'<div class="kfoot">'+(d.pending&&d.pending.invoice&&d.pending.invoice.txHash?'A second payment from the same buyer was finalized on Concordium before the revoke ('+tx(d.pending.invoice.txHash)+'). '+(trip?'It stays unsettled: the seller-badge gate fails'+(sellerGate?' (<code>'+esc(sellerGate.detail)+'</code>)':'')+', so no Base or Solana transaction is signed.':'It is the payment the gates above refer to.'):'')+
+(trip&&g.length?'<details><summary>Settlement gates for that payment</summary><table><tr><th></th><th>Gate</th><th>Detail</th></tr>'+g.map(x=>'<tr><td>'+mark(x.pass)+'</td><td>'+esc(x.label)+'</td><td class=muted>'+esc(x.detail)+'</td></tr>').join('')+'</table>'+(d.tryIt?'<p>Try it yourself:</p><pre>'+esc(d.tryIt)+'</pre>':'')+'</details>':'')+'</div>'}
+function killWatch(){clearTimeout(KT);KT=setTimeout(async()=>{let r=null;try{r=await api('/api/kill-switch?gates=0')}catch(e){}
+if(r&&r.status===200&&r.body.state==='tripped'){killDemo(true);return}
+const w=$('killWatch');if(w)w.textContent='Watching the registry every 2 seconds… last read '+utc(new Date())+', still Active';killWatch()},2000)}
+function killTx(n){clearTimeout(KT);if(n>20)return;KT=setTimeout(async()=>{let r=null;try{r=await api('/api/kill-switch?gates=0')}catch(e){}
+if(r&&r.status===200&&r.body.canary&&r.body.canary.revokeTx){const full=await api('/api/kill-switch');if(full.status===200)killRender(full.body);return}killTx(n+1)},2500)}
+async function killDemo(keep){const p=$('kill'),btn=$('killBtn');p.hidden=false;clearTimeout(KT);if(!keep)killTop();btn.disabled=true;
+if(!$('killOut').innerHTML)$('killOut').innerHTML='<p class="muted">Reading the badge from the CIS-8004 registry and trying the real calls…</p>';
+try{const r=await api('/api/kill-switch/run',{method:'POST',body:'{}'});if(r.status!==200||!r.body.configured){$('killOut').innerHTML=pre(r.body);return}
+killRender(r.body);if(!keep)killTop();loadStatus();if(r.body.state==='armed')killWatch();else if(!r.body.canary.revokeTx)killTx(0)}catch(e){$('killOut').innerHTML=pre(e.message)}finally{btn.disabled=false}}
 const TABS=['flow','identity','x402','interop','audit'];
 function goTab(t,scroll){if(TABS.indexOf(t)<0)t='flow';TABS.forEach(x=>{const on=x===t;$('tab-'+x).hidden=!on;const b=$('tabbtn-'+x);b.setAttribute('aria-selected',on?'true':'false');b.tabIndex=on?0:-1});try{history.replaceState(null,'','#'+t)}catch(e){}if(scroll)$('tabs').scrollIntoView({block:'start'})}
 function runFromHero(){goTab('flow',true);if(!$('xBtn').disabled)runSettlement()}
 document.querySelector('.tablist').addEventListener('keydown',e=>{const i=TABS.indexOf((document.activeElement.id||'').replace('tabbtn-',''));if(i<0)return;let j=-1;if(e.key==='ArrowRight')j=(i+1)%TABS.length;else if(e.key==='ArrowLeft')j=(i+TABS.length-1)%TABS.length;else if(e.key==='Home')j=0;else if(e.key==='End')j=TABS.length-1;if(j<0)return;e.preventDefault();goTab(TABS[j]);$('tabbtn-'+TABS[j]).focus()});
 async function loadKpis(){try{const {body:r}=await api('/api/interop/runs');if(r&&r.recorded){$('kpiTeams').textContent=r.summary.checked;$('kpiTeamsSub').textContent=r.summary.paid+' paid · '+r.summary.refused+' refused before signing'}}catch(e){}
 try{const {body:l}=await api('/api/settlements');if(Array.isArray(l)){const n=l.filter(x=>x.status==='SETTLED').length;if(n)$('kpiSettle').textContent=n+' recent settlements read back from Base Sepolia and Solana devnet'}}catch(e){}}
+if(location.hash==='#kill')killDemo();
 goTab((location.hash||'').slice(1)||'flow');loadKpis();
 loadStatus();verifyBadge();loadAudit();
 </script></body></html>`

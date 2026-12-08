@@ -97,4 +97,21 @@ export const buyerCard = publicUrl => JSON.stringify(buyerCardObject(publicUrl),
 /** Card of the second buyer agent (separate identity), served at /.well-known/buyer-agent-2-card.json. */
 export const buyerCard2 = publicUrl => JSON.stringify({...buyerCardObject(publicUrl, BUYER_2), name: 'DalloPay Buyer Agent 2 (separate identity)'}, null, 2) + '\n'
 
+/**
+ * Card of the kill-switch canary: a test seller registered only so its owner can revoke it on chain and
+ * show what stops. It names no agent id, so the same bytes serve a re-armed canary.
+ */
+export const canaryCard = publicUrl => JSON.stringify({
+  name: 'DalloPay Kill-Switch Canary (test seller)',
+  version: '1.0.0',
+  description: 'A test seller on Concordium testnet. It is paid and settled once while its CIS-8004 badge is Active, then its owner revokes the badge on chain to show that invoices, x402 payments and Base/Solana settlement stop. Not a merchant.',
+  url: publicUrl,
+  provider: {organization: 'DalloPay', url: DALLOPAY.website},
+  documentationUrl: 'https://github.com/Xx1132/dallopay-concordium-agent',
+  capabilities: {streaming: false, extensions: []},
+  skills: [{id: 'kill-switch-canary', name: 'Kill-switch canary', description: 'Exists to be revoked: GET /api/kill-switch shows what the revocation stopped.', tags: ['demo', 'cis-8004']}],
+  defaultInputModes: ['application/json'],
+  defaultOutputModes: ['application/json']
+}, null, 2) + '\n'
+
 export const agentCard = publicUrl => JSON.stringify(agentCardObject(publicUrl), null, 2) + '\n'

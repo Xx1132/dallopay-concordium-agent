@@ -86,7 +86,11 @@ async function settlement(id) {
   await concordiumTx(rc.source.txHash, 'Source payment finalized on Concordium')
   await concordiumTx(rc.identity.zk.auditAnchorTx, 'Verify & Access (age ≥ 18) result anchored on Concordium')
   const agent = await registry('agent_of', {token_id: rc.identity.sellerBadge.agentId})
-  ok(agent?.status === 'Active', `Seller CIS-8004 agent #${rc.identity.sellerBadge.agentId} is Active (official registry)`)
+  // A seller revoked after this receipt was issued (the kill-switch canary) was Active when it was settled.
+  const revokedLater = agent?.status === 'Revoked' && agent.revoked_at && rc.issuedAt && new Date(agent.revoked_at) > new Date(rc.issuedAt)
+  ok(agent?.status === 'Active' || revokedLater, revokedLater
+    ? `Seller CIS-8004 agent #${rc.identity.sellerBadge.agentId} was Active when settled; its owner revoked it later (official registry)`
+    : `Seller CIS-8004 agent #${rc.identity.sellerBadge.agentId} is Active (official registry)`, revokedLater ? 'revoked ' + agent.revoked_at : '')
   for (const [kind, link] of Object.entries(rc.identity.cis8)) {
     const reg = await registry('owner_of_key', {external_key: {namespace: link.namespace, key_type: kind === 'base' ? 'secp256k1-uncompressed' : 'ed25519', public_key_hex: link.publicKeyHex}})
     const owner = reg?.owner_account ?? reg?.owner ?? reg?.account

@@ -11,7 +11,7 @@ import { auditAnchorPayload, decodeAuditAnchor, registerData, verifyRegisteredDa
 import { createFacilitator, createPaymentPayload, headers as x402h, paymentRequired, requirementsFor, sameRequirements, pltInfo, listPlts, pltTransferFromNode } from './x402.js'
 import { renderUi } from './ui.js'
 import { renderDeck } from './deck.js'
-import { agentCard, buyerCard, buyerCard2 } from './card.js'
+import { agentCard, buyerCard, buyerCard2, canaryCard } from './card.js'
 import { handleMcp } from './mcp-http.js'
 import { deriveAttestationKeys, signStatement, verifyAttestation, keyAnchorBytes, publicAttestationKeys, KEY_ANCHOR_PREFIX } from './attest.js'
 import { createSettlement } from './settlement.js'
@@ -111,6 +111,8 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
     const v = r ? JSON.parse(r.v) : null
     return v?.halted ? {halted: true, reason: v.reason ?? null, since: Number(r.updated)} : {halted: false}
   }
+  const killConfig = () => { const r = store.one("SELECT v FROM settings WHERE k='kill_switch'"); return r ? JSON.parse(r.v) : null }
+  const saveSetting = (k, v) => store.sql.all('INSERT INTO settings(k,v,updated) VALUES (?,?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v, updated=excluded.updated', k, JSON.stringify(v), nowSeconds())
   const assertRunning = () => {
     const h = haltState()
     if (h.halted) throw new HttpError(503, 'agent_halted', 'The operator has halted this agent: no invoices, signatures or sponsored payments' + (h.reason ? ` (${h.reason})` : ''))
@@ -530,6 +532,98 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
     verifySettlement: id => needSettlement().verify(id, checkAttestation),
     confirmSettlement: id => needSettlement().confirm(id),
 
+    // ---- Kill switch on the badge ------------------------------------------------------------------
+    // A test seller ("canary") with its own CIS-8004 badge is paid and settled while Active; then its
+    // owner revokes the badge on chain. Nothing below is simulated: the state is read from the registry
+    // on every call, and each "blocked" line is this agent refusing the real call.
+    async setKillSwitch(patch = {}) {
+      const cur = killConfig() ?? {}
+      const fresh = patch.badge !== undefined && String(patch.badge) !== cur.badge
+      const next = fresh ? {} : {...cur}
+      if (patch.badge !== undefined) {
+        const rec = await resolve(String(patch.badge))
+        Object.assign(next, {badge: rec.badge, agentId: rec.tokenId, owner: rec.owner})
+      }
+      if (!next.badge) throw new HttpError(400, 'invalid_input', 'Expected {badge, registerTx?, settledInvoice?, pendingInvoice?, openInvoice?, revokeTx?}')
+      for (const f of ['settledInvoice', 'pendingInvoice', 'openInvoice']) {
+        if (patch[f] === undefined) continue
+        if (patch[f] === null) { delete next[f]; continue }
+        const inv = store.invoice(String(patch[f]))
+        if (!inv || inv.badge !== next.badge) throw new HttpError(400, 'invalid_input', f + ' is not an invoice of the canary badge')
+        next[f] = inv.id
+      }
+      for (const f of ['registerTx', 'revokeTx']) {
+        if (patch[f] === undefined) continue
+        const hash = String(patch[f]).toLowerCase()
+        if (!/^[0-9a-f]{64}$/.test(hash)) throw new HttpError(400, 'invalid_hash', f + ' must be a transaction hash')
+        const s = await chain.status(hash)
+        if (s.status !== 'finalized' || s.outcome !== 'success' || s.sender !== next.owner) throw new HttpError(400, 'invalid_input', f + ' is not a finalized, successful transaction sent by the canary owner')
+        next[f] = hash
+      }
+      saveSetting('kill_switch', next)
+      if (fresh) store.sql.all("DELETE FROM settings WHERE k='kill_switch_last'")
+      const entry = await audit.append('killswitch.configured', {badge: next.badge, agentId: next.agentId, fields: Object.keys(patch)})
+      return {...next, audit: entry.seq}
+    },
+
+    async killSwitch({gates = true, record = null, checks = null} = {}) {
+      const k = killConfig()
+      if (!k) return {configured: false}
+      const rec = record ?? await resolve(k.badge)
+      const invoiceOf = id => { const inv = id ? store.invoice(id) : null; return inv ? {...publicInvoice(inv), explorer: inv.txHash ? txUrl(inv.txHash) : null} : null }
+      const row = k.settledInvoice ? store.one('SELECT id FROM settlements WHERE invoice=?', k.settledInvoice) : null
+      const settled = row && settlement ? settlement.get(row.id) : null
+      const pendingChecks = checks ?? (gates && k.pendingInvoice && settlement ? (await settlement.gates(k.pendingInvoice)).checks : null)
+      const last = store.one("SELECT v FROM settings WHERE k='kill_switch_last'")
+      return {
+        configured: true, state: rec.status === 'Active' ? 'armed' : 'tripped', checkedAt: new Date().toISOString(),
+        canary: {agentId: rec.tokenId, badge: rec.badge, owner: rec.owner, status: rec.status, verified: rec.verified, registeredAt: rec.registeredAt, revokedAt: rec.revokedAt ?? null,
+          revocationReason: rec.revocationReason ?? null, card: rec.agentUri, registry: TESTNET.cis8004.text, source: rec.source,
+          registerTx: k.registerTx ?? null, registerExplorer: k.registerTx ? txUrl(k.registerTx) : null, revokeTx: k.revokeTx ?? null, revokeExplorer: k.revokeTx ? txUrl(k.revokeTx) : null},
+        before: {invoice: invoiceOf(k.settledInvoice), settlement: settled ? {id: settled.id, status: settled.status,
+          destinations: (settled.receipt?.destinations ?? []).map(l => ({chain: l.chain, status: l.status, txHash: l.txHash ?? null, explorerUrl: l.explorerUrl ?? null, amount: l.amount ?? null, unit: l.unit ?? null, asset: l.asset ?? null}))} : null},
+        pending: {invoice: invoiceOf(k.pendingInvoice), gates: pendingChecks},
+        open: invoiceOf(k.openInvoice),
+        lastRun: last ? JSON.parse(last.v) : null,
+        tryIt: k.pendingInvoice ? `curl -s -X POST ${publicUrl}/api/settlements -H 'content-type: application/json' -d '{"invoiceId":"${k.pendingInvoice}"}'` : null
+      }
+    },
+
+    /** Try the real calls against the canary. While its badge is Active nothing is attempted. */
+    async runKillSwitch({ip} = {}) {
+      const k = killConfig()
+      if (!k) throw new HttpError(404, 'not_configured', 'No kill-switch canary is configured on this deployment')
+      if (ip && store.hit('kill:' + ip, 3600) > 40) throw new HttpError(429, 'rate_limited', 'Too many kill-switch runs from this address; try again later')
+      if (store.hit('kill-day', 86400) > 800) throw new HttpError(429, 'rate_limited', 'Daily kill-switch demo budget reached')
+      const rec = await resolve(k.badge)
+      if (rec.status === 'Active') return {...await api.killSwitch({record: rec}), attempted: false}
+      const refused = async fn => {
+        try { return {blocked: false, result: await fn()} }
+        catch (e) { if (!(e instanceof HttpError)) throw e; return {blocked: true, status: e.status, code: e.code, message: e.message, audit: e.details?.audit ?? null, checks: e.details?.checks ?? null} }
+      }
+      const started = Date.now()
+      // 1. A new invoice for the revoked seller.
+      const invoice = await refused(async () => ({invoice: (await api.createInvoice({badge: k.badge, amount: '0.05', description: 'kill-switch demo: invoice after revocation'}, {})).invoice.id}))
+      // 2. The x402 offer of an invoice issued while the badge was Active (only while that invoice is still open).
+      let payment = null
+      const open = k.openInvoice ? store.invoice(k.openInvoice) : null
+      if (open && open.status === 'OPEN' && open.expires > nowSeconds()) {
+        const res = await api.x402(open.id, null)
+        const b = await res.json()
+        payment = {invoice: open.id, blocked: res.status !== 402 && res.status !== 200, status: res.status, code: b.error ?? null, message: b.message ?? null, audit: b.audit ?? null}
+      }
+      // 3. Cross-chain settlement of a payment that was finalized on Concordium before the revocation.
+      const settle = k.pendingInvoice && settlement ? await refused(async () => { const r = await settlement.settle(k.pendingInvoice, {budget: false}); return {settlement: r.id, status: r.status} }) : null
+      const previous = store.one("SELECT v FROM settings WHERE k='kill_switch_last'")
+      const run = {at: new Date().toISOString(), ms: Date.now() - started, invoice: {...invoice, checks: undefined},
+        payment: payment ?? (previous ? JSON.parse(previous.v).payment : null) ?? null, paymentLive: !!payment,
+        settlement: settle ? {...settle, checks: undefined, invoice: k.pendingInvoice,
+          legs: ['Base Sepolia', 'Solana devnet'].map(c => ({chain: c, signed: !settle.blocked}))} : null,
+        firstRefusalAt: (previous ? JSON.parse(previous.v).firstRefusalAt : null) ?? new Date().toISOString()}
+      saveSetting('kill_switch_last', run)
+      return {...await api.killSwitch({record: rec, checks: settle?.checks ?? null, gates: !settle?.checks}), attempted: true}
+    },
+
     // ---- Ecosystem interop -----------------------------------------------------------------------
     async checkSeller({url, method = 'GET', body} = {}, {ip} = {}) {
       if (ip && store.hit('interop:' + ip, 3600) > 20) throw new HttpError(429, 'rate_limited', 'Too many seller checks; try again later')
@@ -567,6 +661,14 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
     if ((m = path.match(/^\/api\/settlements\/((?:DS|DP)-[0-9a-f-]{36})$/))) return json(api.getSettlement(m[1]))
     if (path === '/api/interop/check' && method === 'POST') return json(await api.checkSeller(await body(request), {ip}))
     if (path === '/api/interop/runs') return json(api.interopRuns())
+    if (path === '/api/kill-switch' && method === 'GET') return json(await api.killSwitch({gates: url.searchParams.get('gates') !== '0'}))
+    if (path === '/api/kill-switch/run' && method === 'POST') return json(await api.runKillSwitch({ip}))
+    if (path === '/.well-known/kill-switch-canary-card.json') return new Response(canaryCard(publicUrl), {headers: {'content-type': 'application/json', 'access-control-allow-origin': '*'}})
+    if (path === '/api/admin/kill-switch' && method === 'PUT') {
+      const auth = request.headers.get('authorization') ?? ''
+      if (!adminToken || !timingSafeEqual(auth, 'Bearer ' + adminToken)) return json({error: 'unauthorized'}, 401)
+      return json(await api.setKillSwitch(await body(request)))
+    }
     if (path === '/.well-known/buyer-agent-2-card.json') return new Response(buyerCard2(publicUrl), {headers: {'content-type': 'application/json', 'access-control-allow-origin': '*'}})
     if (path === '/.well-known/buyer-agent-card.json') return new Response(buyerCard(publicUrl), {headers: {'content-type': 'application/json', 'access-control-allow-origin': '*'}})
     if (path === '/.well-known/agent-card.json' || path === '/.well-known/agent.json') return new Response(api.agentCard(), {headers: {'content-type': 'application/json', 'access-control-allow-origin': '*'}})
