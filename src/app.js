@@ -3,7 +3,7 @@
 // are thin wrappers around it.
 import { AccountAddress } from '@concordium/web-sdk'
 import { TESTNET, DALLOPAY, LIMITS, txUrl } from './config.js'
-import { HttpError, parseCcd, formatCcd, nowSeconds, toHex } from './util.js'
+import { HttpError, parseCcd, formatCcd, nowSeconds, toHex, fromHex, sha256Hex } from './util.js'
 import * as registry from './registry.js'
 import { preflight } from './guard.js'
 import { createAuditLog } from './audit.js'
@@ -13,6 +13,12 @@ import { renderUi } from './ui.js'
 import { renderDeck } from './deck.js'
 import { agentCard, buyerCard } from './card.js'
 import { handleMcp } from './mcp-http.js'
+import { deriveAttestationKeys, signStatement, verifyAttestation, keyAnchorBytes, publicAttestationKeys, KEY_ANCHOR_PREFIX } from './attest.js'
+import { createSettlement } from './settlement.js'
+import { createSolana } from './solana.js'
+import { createEvm } from './evm.js'
+import { guardSeller } from './interop.js'
+import { INTEROP_RECORD } from './interop-record.js'
 
 const json = (body, status = 200, extra = {}) => new Response(JSON.stringify(body, (k, v) => typeof v === 'bigint' ? v.toString() : v, 2), {
   status, headers: {'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*',
@@ -35,8 +41,28 @@ function formatUnits(units, decimals) {
   return (n / base).toString() + (frac ? '.' + frac : '')
 }
 
-export function createApp({store, chain, sponsor, payer, publicUrl, settlementKeys = {}, reg = registry, zk = null, background = p => p.catch(() => {}), plt = {info: pltInfo, list: listPlts}, adminToken = null}) {
+export function createApp({store, chain, sponsor, payer, publicUrl, settlementKeys = {}, reg = registry, zk = null, background = p => p.catch(() => {}), plt = {info: pltInfo, list: listPlts}, adminToken = null,
+  attestationSeed = null, solana = createSolana(), evm = createEvm(), interopFetch = (...a) => fetch(...a)}) {
   const audit = createAuditLog(store, {agent: {badge: DALLOPAY.badge, agentId: DALLOPAY.agentId}})
+  // Post-quantum attestations (ML-DSA-65 + Ed25519) and the cross-chain settlement treasury keys.
+  const keys = attestationSeed ? deriveAttestationKeys(attestationSeed) : null
+  store.sql.all('CREATE TABLE IF NOT EXISTS attestations (subject TEXT PRIMARY KEY, body TEXT NOT NULL, created INTEGER NOT NULL)')
+  const publicKeys = () => keys && {mldsa65PublicKey: keys.pq.publicKey, ed25519PublicKey: keys.ed.publicKey}
+  /** Sign a statement once per subject and keep it: the same subject always returns the same attestation. */
+  function attest(subject, statement) {
+    if (!keys) return null
+    const row = store.one('SELECT body, created FROM attestations WHERE subject=?', subject)
+    if (row) return {...JSON.parse(row.body), signedAt: new Date(Number(row.created) * 1000).toISOString()}
+    const att = signStatement(keys, statement)
+    const created = nowSeconds()
+    store.sql.all('INSERT INTO attestations(subject,body,created) VALUES (?,?,?) ON CONFLICT(subject) DO NOTHING', subject, JSON.stringify(att), created)
+    return {...att, signedAt: new Date(created * 1000).toISOString()}
+  }
+  const checkAttestation = att => att && keys ? verifyAttestation(att, publicKeys()) : {mldsa65: false, ed25519: false, verified: false, reason: 'no attestation keys on this deployment'}
+  const anchorStatement = ({seq, head, merkle, payloadHex}) => ({type: 'dallopay.audit-anchor.v1', agentId: DALLOPAY.agentId, auditSeq: seq, head, merkle, registerDataHex: payloadHex})
+  const receiptStatement = inv => ({type: 'dallopay.payment-receipt.v1', agentId: DALLOPAY.agentId, invoice: inv.id, asset: inv.asset, amount: inv.amount, decimals: inv.decimals,
+    payTo: inv.payTo, payer: inv.payer, network: TESTNET.caip2, txHash: inv.txHash, block: inv.block, settled: inv.settled})
+  const keyAnchor = () => { const r = store.one("SELECT v FROM settings WHERE k='pq_key_anchor'"); return r ? JSON.parse(r.v) : null }
   const facilitator = sponsor ? createFacilitator({address: sponsor.address, signer: sponsor.signer, chain, tokenDecimals: async id => (await plt.info(id)).decimals}) : null
   const resolve = badge => reg.resolveBadge(badge)
 
@@ -66,8 +92,9 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
       store.sql.all('UPDATE anchors SET tx_hash=?, status=? WHERE id=?', txHash, 'submitted', row.id)
       const fin = await chain.waitFinal(txHash, 90000)
       store.sql.all('UPDATE anchors SET status=?, block=? WHERE id=?', fin.outcome === 'success' ? 'finalized' : 'failed', fin.block, row.id)
-      await audit.append('audit.anchored', {reason, anchoredSeq: head.seq, head: head.head, merkle: head.merkle, tx: txHash, block: fin.block})
-      return {id: Number(row.id), auditSeq: head.seq, head: head.head, merkle: head.merkle, txHash, block: fin.block, explorer: txUrl(txHash), payloadHex: toHex(data)}
+      const attestation = attest('anchor-seq:' + head.seq, anchorStatement({seq: head.seq, head: head.head, merkle: head.merkle, payloadHex: toHex(data)}))
+      await audit.append('audit.anchored', {reason, anchoredSeq: head.seq, head: head.head, merkle: head.merkle, tx: txHash, block: fin.block, pqKeyId: keys?.pq.id ?? null})
+      return {id: Number(row.id), auditSeq: head.seq, head: head.head, merkle: head.merkle, txHash, block: fin.block, explorer: txUrl(txHash), payloadHex: toHex(data), attestation}
     } catch (error) {
       chain.releaseNonce?.(sponsor.address)
       store.sql.all('UPDATE anchors SET status=? WHERE id=? AND status!=?', 'failed', row.id, 'finalized')
@@ -86,6 +113,11 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
     const h = haltState()
     if (h.halted) throw new HttpError(503, 'agent_halted', 'The operator has halted this agent: no invoices, signatures or sponsored payments' + (h.reason ? ` (${h.reason})` : ''))
   }
+
+  const settlement = keys ? createSettlement({store, chain, audit, reg, resolve, keys, solana, evm, settlementKeys,
+    accountBadge: account => registry.accountBadge(account, {resolve, owned: reg.agentsOwnedBy ?? (async () => [])}),
+    anchorLater: reason => background(anchorNow(reason).catch(() => {})), pltTransfer: pltTransferFromNode}) : null
+  const needSettlement = () => { if (!settlement) throw new HttpError(503, 'settlement_disabled', 'No attestation seed configured on this deployment'); return settlement }
 
   const api = {
     async setHalt({halted, reason} = {}) {
@@ -106,6 +138,8 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
         badge: DALLOPAY.badge, agentId: DALLOPAY.agentId, merchant: DALLOPAY.merchantAccount, halt: haltState(),
         facilitator: sponsor ? {feePayer: sponsor.address} : null, demoPayer: payer?.address ?? null,
         settlementKeys: {base: settlementKeys.base ?? null, solana: settlementKeys.solana ?? null},
+        attestation: keys ? {mldsa65KeyId: keys.pq.id, ed25519: toHex(keys.ed.publicKey), keys: publicUrl + '/.well-known/attestation-keys.json', onChainAnchor: keyAnchor()} : null,
+        settlementTreasury: keys ? {solanaDevnet: keys.solana.address, baseSepolia: keys.base.address} : null,
         registries: {cis8004: TESTNET.cis8004.text, cis8: TESTNET.cis8.text, mcp: TESTNET.registryMcp, indexer: TESTNET.indexer},
         audit: head, lastAnchor: anchor && {txHash: anchor.tx_hash, auditSeq: Number(anchor.audit_seq), explorer: txUrl(anchor.tx_hash)},
         endpoints: {mcp: publicUrl + '/mcp', agentCard: publicUrl + '/.well-known/agent-card.json', x402: publicUrl + '/x402/invoices/{id}', facilitator: publicUrl + '/facilitator'}
@@ -139,7 +173,10 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
       const record = await resolve(badge)
       const target = payTo ? AccountAddress.toBase58(AccountAddress.fromBase58(payTo)) : (record.agentWallet ?? record.owner)
       const highValue = asset === 'CCD' && units >= LIMITS.highValueMicroCcd
-      const zkOk = highValue && zkSession ? store.one("SELECT 1 AS ok FROM zk_sessions WHERE id=? AND status='VERIFIED' AND expires>?", zkSession, nowSeconds()) : null
+      // A verified Concordium ID session can be attached to any invoice (required at or above the high-value line),
+      // and to one invoice only.
+      const zkOk = zkSession ? store.one("SELECT 1 AS ok FROM zk_sessions WHERE id=? AND status='VERIFIED' AND expires>?", zkSession, nowSeconds()) : null
+      if (zkOk && store.one('SELECT id FROM invoices WHERE zk_session=?', zkSession)) throw new HttpError(409, 'zk_session_used', 'This Concordium ID proof is already attached to another invoice')
       const verdict = preflight({badgeRecord: record, payTo: target, phase: 'create', highValue, zkVerified: !!zkOk})
       if (!verdict.ok) {
         const entry = await audit.append('guard.blocked', {phase: 'create', badge, payTo: target, amount: units.toString(), asset, code: verdict.code, failed: verdict.checks.filter(c => !c.pass).map(c => c.id)})
@@ -195,6 +232,7 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
       store.finishInvoice(id, {payer: s.sender, txHash: hash, block: s.blockHashes?.[0] ?? null, settled: nowSeconds()})
       const entry = await audit.append('payment.settled', {invoice: id, method: 'direct-transfer-with-memo', tx: hash, payer: s.sender, payTo: inv.payTo,
         amount: inv.amount, asset: 'CCD', payerFeeMicroCcd: s.cost ?? null})
+      attest('receipt:' + id, receiptStatement(store.invoice(id)))
       background(anchorNow('payment.settled').catch(() => {}))
       return {status: 'PAID', method: 'direct-transfer-with-memo', receipt: {...publicInvoice(store.invoice(id)), payerFeeMicroCcd: s.cost ?? null, audit: entry.seq}, checks}
     },
@@ -243,18 +281,22 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
     /** Facilitator verify + settle for one of our invoices, with an independent on-chain cross-check. */
     async facilitate(inv, payload, requirements) {
       const verification = await facilitator.verify(payload, requirements)
+      // Nothing is submitted on a refusal: give the payer's nonce back so its next payment is not skipped ahead.
+      const release = () => { if (verification?.payer) chain.releaseNonce?.(verification.payer) }
       if (!verification.isValid) {
+        release()
         await audit.append('payment.rejected', {invoice: inv.id, reason: verification.invalidReason, payer: verification.payer || null})
         return {ok: false, status: 402, error: verification.invalidReason}
       }
       // Agent-to-agent: the seller checks the buyer's CIS-8004 badge too, before anything is submitted.
       const buyer = await registry.accountBadge(verification.payer, {resolve, owned: reg.agentsOwnedBy ?? (async () => [])})
       if (inv.buyerBadgeRequired && !buyer.verified) {
+        release()
         await audit.append('guard.blocked', {phase: 'settle', invoice: inv.id, code: 'guard_buyer_badge', payer: verification.payer, reason: buyer.reason})
         return {ok: false, status: 403, error: 'guard_buyer_badge', message: 'This invoice accepts payment only from an agent with a verified CIS-8004 badge: ' + buyer.reason}
       }
       await audit.append('payment.verified', {invoice: inv.id, payer: verification.payer, sponsor: facilitator.feePayer, buyerBadge: buyer.badge ?? null, buyerVerified: buyer.verified})
-      if (!store.lockInvoice(inv.id)) return {ok: false, status: 409, error: 'invoice_not_open'}
+      if (!store.lockInvoice(inv.id)) { release(); return {ok: false, status: 409, error: 'invoice_not_open'} }
       const settlement = await facilitator.settle(payload, requirements)
       if (!settlement.success) {
         if (settlement.transaction) {
@@ -262,6 +304,7 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
           return {ok: false, status: 502, error: settlement.errorReason, transaction: settlement.transaction}
         }
         store.unlockInvoice(inv.id)
+        release()
         await audit.append('payment.failed', {invoice: inv.id, reason: settlement.errorReason})
         return {ok: false, status: 402, error: settlement.errorReason}
       }
@@ -281,6 +324,7 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
       store.finishInvoice(inv.id, {payer: settlement.payer, txHash: settlement.transaction, block, settled: nowSeconds()})
       const entry = await audit.append('payment.settled', {invoice: inv.id, tx: settlement.transaction, block, payer: settlement.payer, payTo: inv.payTo,
         amount: inv.amount, asset: inv.asset, sponsor: facilitator.feePayer, sponsorFeeMicroCcd: s.sponsor?.cost ?? null, payerFeeMicroCcd: '0'})
+      attest('receipt:' + inv.id, receiptStatement(store.invoice(inv.id)))
       background(anchorNow('payment.settled').catch(() => {}))
       return {ok: true, receipt: {...publicInvoice(store.invoice(inv.id)), buyerAgent: buyer, sponsor: facilitator.feePayer, sponsorFeeMicroCcd: s.sponsor?.cost ?? null, payerFeeMicroCcd: '0', audit: entry.seq},
         settlement: {...settlement, crossCheck: {source: TESTNET.walletProxy, status: s.status, outcome: s.outcome, to: s.to ?? null, amount: s.amount ?? null, sponsor: s.sponsor ?? null}}}
@@ -330,13 +374,26 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
       const status = await chain.status(txHash)
       const onChainHex = status.registeredData
       if (!onChainHex) return {txHash, onChain: false, status: status.status}
-      const decoded = decodeAuditAnchor(onChainHex)
+      let decoded
+      try { decoded = decodeAuditAnchor(onChainHex) } catch (e) {
+        return {txHash, onChain: true, matches: false, error: 'not a DalloPay audit anchor: ' + e.message, postQuantum: {registerDataMatches: false, mldsa65: false, ed25519: false, verified: false}}
+      }
       const prefix = audit.entries(0, decoded.seq)
       const recomputed = await audit.verify(prefix)
+      const matches = recomputed.valid && recomputed.head === decoded.head && recomputed.merkle === decoded.merkle && prefix.length === decoded.seq
+      // Post-quantum attestation of exactly these RegisterData bytes (signed when anchored, or on first
+      // verification for anchors made before attestations existed: signedAt says which).
+      const statement = anchorStatement({seq: decoded.seq, head: decoded.head, merkle: decoded.merkle, payloadHex: String(onChainHex).toLowerCase()})
+      const attestation = matches ? attest('anchor-seq:' + decoded.seq, statement) : null
+      const pq = checkAttestation(attestation)
+      const registerDataMatches = !!attestation && attestation.statement.registerDataHex === String(onChainHex).toLowerCase()
       return {
         txHash, explorer: txUrl(txHash), finalized: status.status === 'finalized', sender: status.sender, block: status.blockHashes?.[0],
         anchored: decoded, recomputed: {head: recomputed.head, merkle: recomputed.merkle, entries: prefix.length, chainValid: recomputed.valid},
-        matches: recomputed.valid && recomputed.head === decoded.head && recomputed.merkle === decoded.merkle && prefix.length === decoded.seq,
+        matches,
+        registerDataSha256: await sha256Hex(fromHex(String(onChainHex))),
+        postQuantum: {registerDataMatches, ...pq, verified: pq.verified && registerDataMatches, alg: 'ML-DSA-65 (FIPS 204) + Ed25519', keyId: keys?.pq.id ?? null, keys: publicUrl + '/.well-known/attestation-keys.json'},
+        attestation,
         storedRow: row ? {auditSeq: Number(row.audit_seq), payloadHex: row.payload_hex} : null
       }
     },
@@ -402,7 +459,83 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
       if (!row) throw new HttpError(404, 'unknown_session', 'Unknown verification session')
       return {...row, requestExplorer: row.request_anchor_tx && txUrl(row.request_anchor_tx), auditExplorer: row.audit_anchor_tx && txUrl(row.audit_anchor_tx)}
     },
-    agentCard: () => agentCard(publicUrl)
+    agentCard: () => agentCard(publicUrl),
+
+    // ---- Post-quantum receipts -----------------------------------------------------------------
+    /** A payment receipt with its ML-DSA-65 attestation, re-checked against the chain and the anchored audit log. */
+    async receipt(invoiceId) {
+      const inv = store.invoice(invoiceId)
+      if (!inv) throw new HttpError(404, 'unknown_invoice', 'Unknown invoice')
+      if (inv.status !== 'PAID') throw new HttpError(409, 'not_paid', 'The invoice is not paid yet')
+      const statement = receiptStatement(inv)
+      const attestation = attest('receipt:' + inv.id, statement)
+      const s = await chain.status(inv.txHash)
+      const token = inv.asset === 'CCD' ? null : await pltTransferFromNode(chain, inv.txHash)
+      const onChain = {finalized: s.status === 'finalized', success: s.outcome === 'success',
+        recipientMatches: inv.asset === 'CCD' ? s.to === inv.payTo : token?.recipient === inv.payTo,
+        amountMatches: inv.asset === 'CCD' ? String(s.amount) === inv.amount : String(token?.amount) === inv.amount, explorer: txUrl(inv.txHash)}
+      const entry = store.one("SELECT seq, hash FROM audit WHERE type='payment.settled' AND data LIKE ? ORDER BY seq LIMIT 1", `%"invoice":"${inv.id}"%`)
+      const anchorRow = entry ? store.one("SELECT tx_hash FROM anchors WHERE status='finalized' AND audit_seq>=? ORDER BY audit_seq LIMIT 1", Number(entry.seq)) : null
+      const anchor = anchorRow ? await api.verifyAnchor(anchorRow.tx_hash) : null
+      const pq = checkAttestation(attestation)
+      return {
+        receipt: statement, attestation,
+        verification: {
+          onChain: {...onChain, matches: onChain.finalized && onChain.success && onChain.recipientMatches && onChain.amountMatches},
+          auditEntry: entry ? {seq: Number(entry.seq), hash: entry.hash} : null,
+          registerData: anchor ? {anchorTx: anchor.txHash, explorer: anchor.explorer, coversSeq: anchor.anchored.seq, matches: anchor.matches && anchor.anchored.seq >= Number(entry.seq), anchorPostQuantum: anchor.postQuantum.verified}
+            : {matches: false, pending: true, note: 'not anchored yet: anchoring follows each settlement within a minute'},
+          postQuantum: {...pq, alg: 'ML-DSA-65 (FIPS 204) + Ed25519', keyId: keys?.pq.id ?? null}
+        }
+      }
+    },
+    attestationKeys: () => {
+      if (!keys) throw new HttpError(503, 'attestation_disabled', 'No attestation seed configured on this deployment')
+      return publicAttestationKeys(keys, keyAnchor())
+    },
+    verifyAttestation: att => checkAttestation(att),
+    /** Pin the attestation public keys on chain (RegisterData), once. */
+    async anchorAttestationKeys() {
+      if (!keys || !sponsor) throw new HttpError(503, 'attestation_disabled', 'No attestation seed or signing account on this deployment')
+      const existing = keyAnchor()
+      if (existing) return {...existing, reused: true}
+      const data = keyAnchorBytes(keys)
+      const {txHash} = await registerData({chain, sender: sponsor.address, signer: sponsor.signer, data})
+      const fin = await chain.waitFinal(txHash, 90000)
+      const value = {txHash, block: fin.block, explorer: txUrl(txHash), bytesUtf8: new TextDecoder().decode(data)}
+      store.sql.all('INSERT INTO settings(k,v,updated) VALUES (?,?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v, updated=excluded.updated', 'pq_key_anchor', JSON.stringify(value), nowSeconds())
+      await audit.append('attestation.key_anchored', {tx: txHash, mldsa65KeyId: keys.pq.id, ed25519: toHex(keys.ed.publicKey)})
+      return value
+    },
+    /** Re-read the key anchor from the chain and compare it with the keys served now. */
+    async verifyKeyAnchor() {
+      const a = keyAnchor()
+      if (!a || !keys) return {anchored: false}
+      const s = await chain.status(a.txHash)
+      const onChain = s.registeredData ? new TextDecoder().decode(fromHex(s.registeredData)) : null
+      const expected = new TextDecoder().decode(keyAnchorBytes(keys))
+      return {anchored: true, txHash: a.txHash, explorer: a.explorer, finalized: s.status === 'finalized', onChain, matchesServedKeys: onChain === expected, prefix: KEY_ANCHOR_PREFIX}
+    },
+
+    // ---- Cross-chain identity-gated settlement ---------------------------------------------------
+    settlementGates: id => needSettlement().gates(id),
+    async settle({invoiceId, chains, solanaBlockhash} = {}, {ip} = {}) {
+      assertRunning()
+      return needSettlement().settle(invoiceId, {chains: Array.isArray(chains) ? chains.filter(c => c === 'solana' || c === 'base') : undefined, ip, solanaBlockhash})
+    },
+    getSettlement: id => needSettlement().get(id),
+    listSettlements: () => needSettlement().list(),
+    verifySettlement: id => needSettlement().verify(id, checkAttestation),
+
+    // ---- Ecosystem interop -----------------------------------------------------------------------
+    async checkSeller({url, method = 'GET', body} = {}, {ip} = {}) {
+      if (ip && store.hit('interop:' + ip, 3600) > 20) throw new HttpError(429, 'rate_limited', 'Too many seller checks; try again later')
+      const result = await guardSeller(url, {method: method === 'POST' ? 'POST' : 'GET', body: typeof body === 'string' ? body.slice(0, 2000) : body ? JSON.stringify(body).slice(0, 2000) : undefined,
+        sender: payer?.address ?? null, resolve, fetchImpl: interopFetch})
+      const entry = await audit.append('interop.checked', {url: result.url.slice(0, 200), verdict: result.verdict, identity: result.identity, code: result.code, agentId: result.agent?.agentId ?? null, payTo: result.requirements?.payTo ?? null})
+      return {...result, audit: entry.seq}
+    },
+    interopRuns: () => INTEROP_RECORD
   }
 
   async function body(request) {
@@ -419,6 +552,17 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
     let m
     if (path === '/' && method === 'GET') return new Response(renderUi({publicUrl}), {headers: {'content-type': 'text/html; charset=utf-8'}})
     if (path === '/deck' && method === 'GET') return new Response(renderDeck({publicUrl}), {headers: {'content-type': 'text/html; charset=utf-8'}})
+    if (path === '/.well-known/attestation-keys.json') return json(api.attestationKeys())
+    if (path === '/api/attest/key-anchor') return json(await api.verifyKeyAnchor())
+    if (path === '/api/attest/verify' && method === 'POST') return json(api.verifyAttestation(await body(request)))
+    if ((m = path.match(/^\/api\/receipts\/(DP-[0-9a-f-]{36})$/))) return json(await api.receipt(m[1]))
+    if (path === '/api/settlements' && method === 'POST') return json(await api.settle(await body(request), {ip}), 201)
+    if (path === '/api/settlements' && method === 'GET') return json(api.listSettlements())
+    if ((m = path.match(/^\/api\/settlements\/gates\/(DP-[0-9a-f-]{36})$/))) return json(await api.settlementGates(m[1]))
+    if ((m = path.match(/^\/api\/settlements\/((?:DS|DP)-[0-9a-f-]{36})\/verify$/))) return json(await api.verifySettlement(m[1]))
+    if ((m = path.match(/^\/api\/settlements\/((?:DS|DP)-[0-9a-f-]{36})$/))) return json(api.getSettlement(m[1]))
+    if (path === '/api/interop/check' && method === 'POST') return json(await api.checkSeller(await body(request), {ip}))
+    if (path === '/api/interop/runs') return json(api.interopRuns())
     if (path === '/.well-known/buyer-agent-card.json') return new Response(buyerCard(publicUrl), {headers: {'content-type': 'application/json', 'access-control-allow-origin': '*'}})
     if (path === '/.well-known/agent-card.json' || path === '/.well-known/agent.json') return new Response(api.agentCard(), {headers: {'content-type': 'application/json', 'access-control-allow-origin': '*'}})
     if (path === '/mcp') return handleMcp(request, api)
@@ -461,6 +605,11 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
       const auth = request.headers.get('authorization') ?? ''
       if (!adminToken || !timingSafeEqual(auth, 'Bearer ' + adminToken)) return json({error: 'unauthorized'}, 401)
       return json(await api.setHalt(await body(request)))
+    }
+    if (path === '/api/admin/attestation-key-anchor' && method === 'POST') {
+      const auth = request.headers.get('authorization') ?? ''
+      if (!adminToken || !timingSafeEqual(auth, 'Bearer ' + adminToken)) return json({error: 'unauthorized'}, 401)
+      return json(await api.anchorAttestationKeys())
     }
     if (path === '/api/admin/zk-demo-holder' && method === 'PUT') {
       const auth = request.headers.get('authorization') ?? ''

@@ -2,6 +2,9 @@
   "name": "dallopay-concordium-agent",
   "version": "0.1.0",
   "description": "DalloPay Trusted Payment Agent for Concordium Trusted Agents Hackathon",
+  "bin": {
+    "dallopay-verify": "scripts/verify.mjs"
+  },
   "scripts": {
     "agent": "node src/cli.js",
     "mcp": "node src/mcp.js",
@@ -13,7 +16,9 @@
     "cis8:register": "node scripts/cis8-register.mjs",
     "zk:holder": "node scripts/zk-holder.mjs",
     "pay:x402": "node scripts/pay-x402.mjs",
-    "smoke:live": "node scripts/smoke-live.mjs"
+    "smoke:live": "node scripts/smoke-live.mjs",
+    "verify:live": "node scripts/verify.mjs",
+    "interop:run": "node scripts/interop-run.mjs"
   },
   "repository": {
     "type": "git",
@@ -31,6 +36,7 @@
     "@modelcontextprotocol/sdk": "1.32.2",
     "@noble/curves": "^2.5.0",
     "@noble/hashes": "^2.5.0",
+    "@noble/post-quantum": "^0.7.1",
     "@x402/concordium": "^2.33.0",
     "@x402/core": "^2.33.0",
     "esbuild": "^0.28.2",

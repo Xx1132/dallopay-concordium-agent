@@ -22,3 +22,4 @@ SETTLEMENT_SOLANA_PUB = "485efd53b4358f1127c2c6808595bbf632d7afc4402b66be827f981
 SPONSOR_ADDRESS = "4pFcKv9JaHz4Jp3r8gmBWoYSjTWqwta67AgvYvsQfb4DGgg4vF"
 PAYER_ADDRESS = "4BMJMoLjEJYSQWx45176iYrGiRYqrGwnpsd4pJvo47jo8kpq7F"
 # Secrets (wrangler secret put): SPONSOR_KEY, PAYER_KEY: ed25519 sign keys (hex) of the testnet-only sponsor and demo payer.
+# ATTESTATION_SEED: 32 bytes hex; HKDF derives the ML-DSA-65 + Ed25519 attestation keys and the Solana devnet / Base Sepolia settlement treasury keys.

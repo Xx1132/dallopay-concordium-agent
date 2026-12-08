@@ -80,8 +80,8 @@ export async function createPaymentPayload(requirements, {chain, sender, signer,
 }
 
 /** Full client: GET -> 402 -> sign -> GET with PAYMENT-SIGNATURE -> receipt. Used by the CLI. */
-export async function payX402(url, wallet, {fetchImpl = fetch, log = () => {}, mandate = null, headers = {}} = {}) {
-  const first = await fetchImpl(url)
+export async function payX402(url, wallet, {fetchImpl = fetch, log = () => {}, mandate = null, headers = {}, init = {}} = {}) {
+  const first = await fetchImpl(url, init)
   log({step: 'challenge', status: first.status})
   if (first.status !== 402) throw Error(`Expected HTTP 402, got ${first.status}: ${(await first.text()).slice(0, 300)}`)
   const required = decodePaymentRequiredHeader(first.headers.get('PAYMENT-REQUIRED'))
@@ -95,8 +95,10 @@ export async function payX402(url, wallet, {fetchImpl = fetch, log = () => {}, m
   }
   const payload = await createPaymentPayload(requirements, {...wallet, resource: required.resource})
   log({step: 'signed', sender: wallet.sender, sponsor: requirements.extra.feePayer})
-  const second = await fetchImpl(url, {headers: {...headers, 'PAYMENT-SIGNATURE': encodePaymentSignatureHeader(payload)}})
-  const body = await second.json()
+  const second = await fetchImpl(url, {...init, headers: {...(init.headers ?? {}), ...headers, 'PAYMENT-SIGNATURE': encodePaymentSignatureHeader(payload)}})
+  const text = await second.text()
+  let body
+  try { body = JSON.parse(text) } catch { body = text.slice(0, 4000) }
   const response = second.headers.get('PAYMENT-RESPONSE')
   return {status: second.status, body, requirements, paymentResponse: response ? decodePaymentResponseHeader(response) : null}
 }

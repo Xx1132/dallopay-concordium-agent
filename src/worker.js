@@ -20,6 +20,7 @@ export class DalloPayAgent extends DurableObject {
       settlementKeys: {base: env.SETTLEMENT_BASE_PUB || undefined, solana: env.SETTLEMENT_SOLANA_PUB || undefined},
       zk,
       adminToken: env.ADMIN_TOKEN || null,
+      attestationSeed: env.ATTESTATION_SEED || null,
       background: p => ctx.waitUntil(p)
     })
   }

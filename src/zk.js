@@ -11,7 +11,8 @@ import { toHex, randomHex, HttpError, nowSeconds } from './util.js'
 
 export const ZK_PURPOSES = Object.freeze({
   'merchant-settlement': {label: 'Merchant settlement: prove you are 18 or older', minimumAge: 18},
-  'high-value-invoice': {label: 'High-value invoice: prove you are 18 or older', minimumAge: 18}
+  'high-value-invoice': {label: 'High-value invoice: prove you are 18 or older', minimumAge: 18},
+  'cross-chain-settlement': {label: 'Cross-chain settlement: prove you are 18 or older', minimumAge: 18}
 })
 
 // Testnet identity providers (indices 0-4 are the test/notabene providers listed by the wallet-proxy).

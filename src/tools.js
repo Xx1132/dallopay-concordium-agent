@@ -14,6 +14,10 @@ export const TOOLS = [
   ['verify_audit_anchor', 'Read a RegisterData anchor from Concordium and recompute the audit head and Merkle root it commits to.', {tx_hash: z.string().regex(/^[0-9a-fA-F]{64}$/)}, (api, a) => api.verifyAnchor(a.tx_hash)],
   ['list_plt_tokens', 'List Protocol-Level Tokens on Concordium testnet with decimals and pause state.', {}, api => api.plts()],
   ['transaction_status', 'Finalization status of a Concordium testnet transaction, read through the wallet-proxy.', {tx_hash: z.string().regex(/^[0-9a-fA-F]{64}$/)}, (api, a) => api.tx(a.tx_hash)],
+  ['check_x402_seller', 'Run DalloPay buyer agent #1981’s Pre-flight Guard against any live x402 seller URL (check only, never pays): x402 v2 402 answer, the CIS-8004 agent named in the seller’s card, its Active badge and anchored card hash, the card bound to the seller’s origin, payTo = the agent’s on-chain wallet, and the spend mandate.', {url: z.string().url(), method: z.enum(['GET', 'POST']).optional(), body: z.string().max(2000).optional()}, (api, a) => api.checkSeller({url: a.url, method: a.method, body: a.body})],
+  ['get_payment_receipt', 'A paid invoice’s receipt signed with ML-DSA-65 (FIPS 204, post-quantum) and Ed25519, re-checked against the chain and the RegisterData audit anchor that covers it.', {invoice_id: invoiceId}, (api, a) => api.receipt(a.invoice_id)],
+  ['settle_cross_chain', 'Identity-gated cross-chain settlement of a paid invoice: re-checks the Concordium payment, both CIS-8004 badges, the buyer’s Verify & Access age proof and the CIS-8 binding, then pays the merchant’s CIS-8-bound Solana devnet / Base Sepolia wallet and returns a post-quantum signed receipt.', {invoice_id: invoiceId}, (api, a) => api.settle({invoiceId: a.invoice_id})],
+  ['verify_settlement', 'Re-read a cross-chain settlement from Concordium, Solana devnet and Base Sepolia, and verify its ML-DSA-65 + Ed25519 signatures.', {settlement_id: z.string().regex(/^(DS|DP)-[0-9a-f-]{36}$/)}, (api, a) => api.verifySettlement(a.settlement_id)],
   ['service_status', 'Network, facilitator fee payer, registry contracts and the current audit head.', {}, api => api.status()]
 ]
 

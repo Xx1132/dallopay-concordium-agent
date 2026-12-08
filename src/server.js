@@ -26,7 +26,8 @@ export const app = createApp({
   publicUrl,
   settlementKeys: {base: process.env.SETTLEMENT_BASE_PUB, solana: process.env.SETTLEMENT_SOLANA_PUB},
   zk,
-  adminToken: process.env.ADMIN_TOKEN || null
+  adminToken: process.env.ADMIN_TOKEN || null,
+  attestationSeed: read(process.env.ATTESTATION_SEED_FILE) ?? null
 })
 
 createServer(async (req, res) => {
