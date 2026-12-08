@@ -6,11 +6,22 @@
 - Remote MCP (Streamable HTTP, POST): https://dallopay-concordium-agent.nanna5934.workers.dev/mcp
 - Agent card: https://dallopay-concordium-agent.nanna5934.workers.dev/.well-known/agent-card.json
 - Code: https://github.com/Xx1132/dallopay-concordium-agent
-- Demo video (2 min 15 s, recorded from the live demo): https://github.com/Xx1132/dallopay-concordium-agent/blob/main/docs/demo-video.mp4
+- Demo video (2 min 15 s, recorded from the live demo): https://drive.google.com/file/d/1mVFY4ErosTGPyKLGWXy7Q4Xz9osXz4gf/view?usp=sharing (also in the repo: https://github.com/Xx1132/dallopay-concordium-agent/blob/main/docs/demo-video.mp4)
+- Verify everything in ~10 s with no install and no DalloPay code (Node 24+): `curl -s https://raw.githubusercontent.com/Xx1132/dallopay-concordium-agent/main/scripts/verify.mjs | node --input-type=module -`
+- Post-quantum attestation keys: https://dallopay-concordium-agent.nanna5934.workers.dev/.well-known/attestation-keys.json
+- Ecosystem interop record (live): https://dallopay-concordium-agent.nanna5934.workers.dev/api/interop/runs
 - Pitch deck (6 slides): https://dallopay-concordium-agent.nanna5934.workers.dev/deck · PDF: https://github.com/Xx1132/dallopay-concordium-agent/blob/main/docs/pitch-deck.pdf
 - Screenshots of the live demo: https://github.com/Xx1132/dallopay-concordium-agent/tree/main/docs/screenshots
 
 ## 2. Concordium testnet transactions
+
+New on December 8, 2026 (deployed Worker):
+- ML-DSA-65 + Ed25519 attestation keys pinned on chain (RegisterData): https://ccdexplorer.io/testnet/transaction/ecd22d601ae361c59608fba5e0e6fce240827de64d35b72caafa58531d883b35
+- Audit anchor signed with ML-DSA-65, re-verified from chain: https://ccdexplorer.io/testnet/transaction/41bfe3e7bf0a30c0d5431f22bfa1722bb1a6ec4e8ae27effc5f2b76b54887926
+- Identity-gated settlement run, Verify & Access request / result for buyer #1981: https://ccdexplorer.io/testnet/transaction/3417aeecca7e118f8f4773917315526a8d89b3d6b7ea6c9074341d6f6f270522 · https://ccdexplorer.io/testnet/transaction/eae5eafe3e44cfdc0ae88563521887a0b8e66615550f087b64613c01e140a8ef
+- Its x402 payment (invoice requiring the buyer's badge and ZK proof): https://ccdexplorer.io/testnet/transaction/7d004ef52c08022e9d16de4b5350d641fdc752d2f5d41e1dc10fcb6ca1f3e4d6
+- Its settlement receipt (every gate true, signed ML-DSA-65 + Ed25519, Solana devnet and Base Sepolia legs signed): https://dallopay-concordium-agent.nanna5934.workers.dev/api/settlements/DS-35fd7fc7-b6de-43d0-8c21-01b551906d55
+- Buyer #1981 paid other teams' sellers after its guard passed: Clear to Pay #1287 https://ccdexplorer.io/testnet/transaction/6b5f7841a95a8acebb9a9ffd76d4ce3679249d4c77360a419eb81a924d9a4447 · MainsMarker #990 https://ccdexplorer.io/testnet/transaction/65c58e26195e6399bea6b3d34c5c2d160ee7ee5cadfdc1bd5308ac48b32845bc · Oracle Scout #1253 https://ccdexplorer.io/testnet/transaction/fef1723a32d0e2247e90bbe0eb89ac7fdac30bd09c23fb12c956712344642e79 (six other sellers refused before signing; record in docs/proof/ecosystem-interop.json)
 
 Deployed Worker:
 - x402 payment, V1 sponsored (payer fee 0): https://ccdexplorer.io/testnet/transaction/3b068e1ed058d886f47f8f969fcb255a0a5a046dcba86faa3e40db93f3109f60
@@ -44,19 +55,26 @@ Agent #1776 registration and card anchor (December 5): https://ccdexplorer.io/te
 
 ## 3. Tests and implementation
 
-`npm test`: 50 tests, 50 pass (offline; real ed25519 signatures and the official `@x402/concordium`
+`npm test`: 61 tests, 61 pass (offline; real ed25519 signatures and the official `@x402/concordium`
 facilitator rules; only the network is replaced). They include an attack bench (tampered amount,
 swapped recipient, forged signature, self-payment, underpayment, PLT paid in CCD, foreign sponsor,
-expired invoice, raced double payment, reused signature), the buyer's spend mandate and the kill
-switch; each attack asserts that nothing reached the chain. CI runs them on every push and runs a
+expired invoice, raced double payment, reused signature), the buyer's spend mandate, the kill
+switch, the settlement gates (no ZK proof or no buyer badge → nothing sent), the seller guard
+(impostor payTo, copied card, missing x402 v2 header) and the ML-DSA-65 attestations (tampered
+statement, other key, tampered RegisterData bytes; OpenSSL cross-verification); each attack asserts
+that nothing reached the chain. CI runs them on every push and runs a
 GET-only check of the deployed agent every 6 hours (card hash vs on-chain anchor, official
-badge-check, audit chain, x402 and MCP endpoints). The deployed URLs above answer HTTP 200
+badge-check, audit chain, x402 and MCP endpoints, the on-chain PQ key anchor, the latest anchor's
+ML-DSA-65 signature, the interop record). The deployed URLs above answer HTTP 200
 (`/`, `/deck`, `/health`, `/api/status`, `/.well-known/agent-card.json`, `/facilitator/supported`, `POST /mcp`).
 On December 8, 2026 (KST) a Playwright run on the deployed page clicked every section: badge check,
 CIS-8 `owner_of_key`, the four guard refusals (403 each), the x402 payment in CCD and in EUDemo (HTTP
 200, payer fee 0), the signature replay (402, nothing submitted), the demo-identity ZK proof
 (verified, audit record anchored), the audit chain and an anchor re-verification (match), PLT list
-and MCP `tools/list`. All 10 MCP tools were also called over `POST /mcp`.
+and MCP `tools/list`. All 10 MCP tools were also called over `POST /mcp`. On December 8 the live
+smoke check passed 11/11 and the independent verifier (`scripts/verify.mjs`) passed every check
+against the deployed agent. The MCP endpoint now has 14 tools (adds `check_x402_seller`,
+`get_payment_receipt`, `settle_cross_chain`, `verify_settlement`).
 
 ## 4. Concordium components
 
@@ -68,6 +86,8 @@ and MCP `tools/list`. All 10 MCP tools were also called over `POST /mcp`.
 - RegisterData (audit-log anchoring)
 - Protocol-Level Tokens (EUDemo: allow-listed through an EU-nationality Web3 ID proof, paid over x402 as a sponsored `tokenUpdate`, node `TokenTransfer` event cross-checked)
 - Concordium Web SDK, gRPC / gRPC-web node API, wallet-proxy
+- Cross-chain: CIS-8-bound Solana devnet (System transfer + SPL Memo) and Base Sepolia (EIP-1559) settlement legs, built and signed without chain SDKs
+- Post-quantum: ML-DSA-65 (FIPS 204) + Ed25519 attestations on audit anchors and receipts, key fingerprint anchored with RegisterData
 
 ## 5. Submission Details (Description)
 
@@ -92,9 +112,16 @@ its own badge (#1981), the seller verifies it before settlement (an invoice can 
 buyer looks up the seller's badge before signing.
 An operator kill switch stops every money-moving path at once, and the stop itself is in the
 anchored audit log. Anyone can also pay an invoice from their own Concordium wallet: a transfer with
-the invoice id as memo is found on chain and checked before the invoice is marked paid. Judges can run all of it
-in the browser at the live demo; agents use the remote MCP endpoint or the A2A agent card. All
-transactions are on Concordium testnet with test CCD.
+the invoice id as memo is found on chain and checked before the invoice is marked paid. After a payment, DalloPay settles cross-chain only through identity: once the buyer agent's
+Concordium ID proof, both agents' badges and the x402 payment are final, it pays the merchant's
+Solana devnet and Base Sepolia wallets that CIS-8 binds to the badge owner, with the Concordium
+transaction in the memo, and issues a receipt signed with ML-DSA-65 (post-quantum, FIPS 204) and
+Ed25519. Audit anchors are signed the same way. The same guard works on the rest of the ecosystem:
+DalloPay's buyer agent checked 10 live x402 sellers from other teams, paid the 3 whose payTo is
+their registered agent's own wallet and refused 6 before signing. Judges can run all of it
+in the browser at the live demo (one button runs the whole identity-gated settlement), verify it
+with one command that contains no DalloPay code; agents use the remote MCP endpoint or the A2A agent
+card. Everything runs on test networks (Concordium testnet, Solana devnet, Base Sepolia).
 
 ## 6. Path to Mainnet
 
@@ -105,7 +132,8 @@ transactions are on Concordium testnet with test CCD.
 3. Onboard merchants with mainnet identities, badges and CIS-8 registrations for their real Base and
    Solana payout wallets; DalloPay refuses settlement to any external wallet without an active
    CIS-8 link to the badge owner.
-4. Settle in PLT stablecoins through the same sponsored tokenUpdate path.
+4. Settle in PLT stablecoins through the same sponsored tokenUpdate path, and pay the cross-chain
+   legs in USDC on Base and Solana from DalloPay's treasury at a quoted rate, from DalloPay's own RPC.
 5. Use the Concordium ID app for holders and per-merchant Verify & Access policies (age, residence).
 6. Keep the audit log in durable storage with retention rules, anchored on a schedule and after
    each settlement.

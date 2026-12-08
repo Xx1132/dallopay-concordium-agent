@@ -41,6 +41,26 @@ await check('mcp_tools', async () => {
   if (!r.ok || !/"tools"/.test(text)) throw Error('tools/list -> HTTP ' + r.status)
   return (text.match(/"name"/g) ?? []).length
 })
-
+await check('pq_keys_pinned_on_chain', async () => {
+  const k = await (await get('/.well-known/attestation-keys.json')).json()
+  const id = createHash('sha256').update(Buffer.from(k.mldsa65.publicKey, 'base64')).digest('hex')
+  if (id !== k.mldsa65.sha256) throw Error('ML-DSA-65 key fingerprint mismatch')
+  const a = await (await get('/api/attest/key-anchor')).json()
+  if (!a.matchesServedKeys || !a.finalized) throw Error('key anchor does not match the served keys')
+  return {mldsa65: id.slice(0, 16), anchor: a.txHash}
+})
+await check('latest_anchor_pq_signed', async () => {
+  const a = await (await get('/api/audit?limit=1')).json()
+  const last = a.anchors.find(x => x.status === 'finalized')
+  const v = await (await get('/api/audit/anchors/' + last.txHash)).json()
+  if (!v.matches || !v.postQuantum?.verified) throw Error('anchor or its ML-DSA-65 attestation does not verify')
+  return {anchor: last.txHash, auditSeq: v.anchored.seq}
+})
+await check('interop_record', async () => {
+  const r = await (await get('/api/interop/runs')).json()
+  if (!r.recorded) throw Error('no recorded interop run')
+  return r.summary
+})
+await check('settlements_listed', async () => (await (await get('/api/settlements')).json()).length)
 for (const r of results) console.log(`${r.pass ? 'PASS' : 'FAIL'} ${r.id} ${JSON.stringify(r.detail)}`)
 process.exit(results.every(r => r.pass) ? 0 : 1)

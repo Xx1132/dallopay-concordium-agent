@@ -474,7 +474,7 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
       const onChain = {finalized: s.status === 'finalized', success: s.outcome === 'success',
         recipientMatches: inv.asset === 'CCD' ? s.to === inv.payTo : token?.recipient === inv.payTo,
         amountMatches: inv.asset === 'CCD' ? String(s.amount) === inv.amount : String(token?.amount) === inv.amount, explorer: txUrl(inv.txHash)}
-      const entry = store.one("SELECT seq, hash FROM audit WHERE type='payment.settled' AND data LIKE ? ORDER BY seq LIMIT 1", `%"invoice":"${inv.id}"%`)
+      const entry = store.one("SELECT seq, hash FROM audit WHERE type='payment.settled' AND json_extract(data, '$.invoice')=? ORDER BY seq LIMIT 1", inv.id)
       const anchorRow = entry ? store.one("SELECT tx_hash FROM anchors WHERE status='finalized' AND audit_seq>=? ORDER BY audit_seq LIMIT 1", Number(entry.seq)) : null
       const anchor = anchorRow ? await api.verifyAnchor(anchorRow.tx_hash) : null
       const pq = checkAttestation(attestation)
