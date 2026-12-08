@@ -3,7 +3,7 @@
 // one slide per landscape page (docs/pitch-deck.pdf is printed from this page).
 const TX = 'https://ccdexplorer.io/testnet/transaction/'
 // Transactions of December 8, 2026 (README "Cross-chain, ecosystem and post-quantum").
-const SETTLE = {source: '685041eeed4736230da2ca8796b9ac9e1411c0d0e4adfc59d16cc4749479ad0e', zk: 'b93ea6976c396f95222d31601acbc71af211fe4da1efce418c6a73c6e2c1cac8', base: '0xc66231dd21cf1da7d4b0420ac24f03d75df19d933476650d69a8664e203f8e43', sol: '3nduvGocvQSRCNTUH7ogWpv16VL7nzjUKHu1TXfFisDAShD8UwnvwgsVSbvEnGafZKsHzX8Ys24JSfWmqurh3WxH', token: '0x3b00e7e43ab26a6a6d3e1425dcc5a5f2fbdc428a'}
+const SETTLE = {source: '567858eb76d4b0edfe26f1de9fde1b264ed8f7d917f300780f8bffcbb24e88be', zk: 'dea7f1ff346fba9b43b2d60963d683a181fff0bd8c6f9acebc873d045360c53e', base: '0xf9f0e7b6e9b0f488a7c9170d57a17e26e0e6d0ec4ff97b29808542c0f559fb7a', sol: '4MWnix4Db8Kinc2A83bjiYr8hCRrAFiHMWyfokQF98Jsg8bvY2PD1uPGrt7PQzf1X32Vg8SbAzP8AN2VnGPBPRes', token: '0x3b00e7e43ab26a6a6d3e1425dcc5a5f2fbdc428a'}
 const sol = (sig, label) => `<a href="https://explorer.solana.com/tx/${sig}?cluster=devnet">${label} <code>${sig.slice(0, 8)}…</code></a>`
 const base = (hash, label) => `<a href="https://sepolia.basescan.org/tx/${hash}">${label} <code>${hash.slice(0, 10)}…</code></a>`
 const PQ = {key: 'ecd22d601ae361c59608fba5e0e6fce240827de64d35b72caafa58531d883b35', anchor: '41bfe3e7bf0a30c0d5431f22bfa1722bb1a6ec4e8ae27effc5f2b76b54887926'}
@@ -15,14 +15,11 @@ export function renderDeck({publicUrl}) {
   const slides = [
     {kicker: '1 · Problem', title: 'AI agents are starting to pay each other. Who is on the other side?', body: `
       <div class="cols"><div>
-        <p class="lead">An agent that pays or gets paid must know, <b>before money moves</b>: is the merchant who its badge says, does the receiving address belong to it on every chain it settles on, and is the payment that arrives the one the invoice asked for?</p>
-        <p>Most payment demos check after the transfer, or not at all.</p>
-      </div><div class="card">
-        <h3>DalloPay Trusted Payment Agent</h3>
-        <p><a href="https://dallopay.com">DalloPay</a> already moves stablecoins on Base and Solana. This agent puts <b>Concordium identity in front of those payments</b>:</p>
-        <ul><li>HTTP 402 payments where the payer pays <b>0 CCD in fees</b></li><li>a guard that refuses before a transaction exists, on <b>our</b> invoices and on <b>other teams'</b> sellers</li><li>cross-chain settlement <b>only</b> to the Base / Solana wallet bound in CIS-8 to the verified owner, after a zero-knowledge age proof</li><li>an audit log anchored on chain and receipts signed <b>post-quantum</b> (ML-DSA-65)</li></ul>
-        <p class="muted">Concordium testnet, test CCD and test EUDemo. Nothing here is a mainnet payment.</p>
-      </div></div>`},
+        <p class="lead">An agent that pays or gets paid must know, <b>before money moves</b>: is the merchant who its badge says, does the receiving address belong to it on every chain, and is the payment the one the invoice asked for?</p>
+        <div class="card">
+        <p><a href="https://dallopay.com">DalloPay</a> moves stablecoins on Base and Solana. This agent puts <b>Concordium identity in front of those payments</b>:</p>
+        <ul><li>x402 payments, payer fee <b>0 CCD</b></li><li>a guard that refuses before a transaction exists, on our invoices and on <b>other teams'</b> sellers</li><li>settlement <b>only</b> to the CIS-8-bound Base / Solana wallet, after a ZK age proof</li><li>anchored audit log, <b>post-quantum</b> receipts (ML-DSA-65)</li></ul></div>
+      </div><figure class="shot"><a href="${live}/"><img src="${live}/demo-hero.jpg" alt="The live demo: hero, four results, one main action, five tabs"></a><figcaption>The live demo: one button runs the whole chain in about 45 seconds. Test networks only.</figcaption></figure></div>`},
     {kicker: '2 · Payment flow', title: 'Identity-gated: pay on Concordium, settle on Solana / Base', body: `
       <ol class="flow">
         <li><b>Invoice</b><span>Guard: CIS-8004 badge from the official registry &lt;12802,0&gt;, Active, card SHA-256 = on-chain hash, payTo = badge owner</span></li>
@@ -88,7 +85,7 @@ ul,ol{margin:.4em 0;padding-left:1.2em}li{margin:.25em 0}
 .flow li{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:12px;padding:12px;font-size:14px;display:flex;flex-direction:column;gap:6px}
 .flow b{font-size:16px}.checks{list-style:none;padding:0}.checks li::before{content:'✔ ';color:var(--ok)}
 .txs{font-size:14px;line-height:1.9}.road li{margin:.6em 0}.road b{display:inline-block;min-width:11em;color:var(--accent)}
-.links{font-size:18px}.nav{position:fixed;right:18px;bottom:14px;color:var(--muted);font-size:13px}
+.links{font-size:18px}.shot{margin:0}.shot img{display:block;width:100%;height:auto;border-radius:14px;border:1px solid var(--line)}.shot figcaption{margin-top:8px;color:var(--muted);font-size:14px}.nav{position:fixed;right:18px;bottom:14px;color:var(--muted);font-size:13px}
 @media (max-width:900px){.flow{grid-template-columns:1fr}}
 @media print{@page{size:13.333in 7.5in;margin:0}html{scroll-snap-type:none}body{font-size:15px}.slide{height:7.5in;min-height:0;page-break-after:always;break-after:page;overflow:hidden;padding:.45in .6in;gap:.18in;border:0}.nav{display:none}}
 </style></head><body>

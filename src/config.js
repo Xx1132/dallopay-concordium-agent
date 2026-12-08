@@ -44,8 +44,8 @@ export const LIMITS = Object.freeze({
   highValueMicroCcd: 100_000_000n, // invoices at or above 100 CCD need a Concordium ID (ZK) check
   demoMaxMicroCcd: 50_000n,        // the public demo button pays at most 0.05 test CCD
   demoPlt: Object.freeze({EUDemo: 1_000_000n}), // and at most 1 EUDemo (6 decimals), Concordium's testnet PLT
-  demoPaymentsPerDay: 40,
-  demoPaymentsPerIpPerHour: 8
+  demoPaymentsPerDay: 150,
+  demoPaymentsPerIpPerHour: 20
 })
 
 export const txUrl = hash => `${TESTNET.explorer}/transaction/${hash}`

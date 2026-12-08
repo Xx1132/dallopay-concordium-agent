@@ -3,82 +3,182 @@ export function renderUi({publicUrl}) {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DalloPay Trusted Payment Agent — Concordium Live Demo</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%236aa8ff%27/%3E%3Ctext x=%2716%27 y=%2722%27 font-size=%2716%27 text-anchor=%27middle%27 font-family=%27sans-serif%27 fill=%27%230b1020%27%3ED%3C/text%3E%3C/svg%3E">
+<meta name="description" content="Identity-gated agent payments on Concordium: CIS-8004 badges, a zero-knowledge age proof, 0-fee x402 payments, settlement on Base and Solana, post-quantum receipts.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%279%27 fill=%27%232563eb%27/%3E%3Ctext x=%2716%27 y=%2722%27 font-size=%2717%27 font-weight=%27700%27 text-anchor=%27middle%27 font-family=%27sans-serif%27 fill=%27%23fff%27%3ED%3C/text%3E%3C/svg%3E">
 <style>
-:root{--bg:#0b1020;--panel:#121a33;--line:#233056;--text:#e7ecff;--muted:#93a0c8;--ok:#3ccf91;--bad:#ff6b6b;--accent:#6aa8ff;--warn:#ffc061}
-*{box-sizing:border-box}body{margin:0;font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text)}
-header{padding:20px 24px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between}
-h1{font-size:20px;margin:0}h1 small{color:var(--muted);font-weight:400;font-size:13px;display:block}
-main{max-width:1180px;margin:0 auto;padding:20px 24px 60px;display:grid;gap:18px}
-section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}
-section h2{margin:0 0 4px;font-size:16px}section p.lead{margin:0 0 12px;color:var(--muted)}
-.num{display:inline-flex;width:24px;height:24px;border-radius:50%;background:var(--accent);color:#06122b;align-items:center;justify-content:center;font-weight:700;margin-right:8px;font-size:13px}
-button{background:var(--accent);color:#06122b;border:0;border-radius:8px;padding:8px 14px;font-weight:600;cursor:pointer}
-button.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent)}button.danger{background:var(--bad);color:#200}
-button:disabled{opacity:.5;cursor:wait}input,select{background:#0b1226;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font:inherit}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
-table{width:100%;border-collapse:collapse;font-size:13px}td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}th{color:var(--muted);font-weight:500}
+:root{--text:#f8fafc;--soft:#c3d1e7;--muted:#9fb0cc;--link:#9cc5ff;--action:#2563eb;--action-hover:#1d4ed8;--ok:#34d399;--bad:#f87171;--warn:#fbbf24;--line:rgba(214,228,255,.12);--line-strong:rgba(214,228,255,.2);--pill:rgba(214,228,255,.1);--pill-hover:rgba(214,228,255,.16);--ivory:#f4f1e8;--ink:#0b1830;--control:#0a1a36;
+--edge:inset 0 1px 0 rgba(255,255,255,.14),inset 0 -1px 0 rgba(1,6,18,.3);--drop:0 10px 22px -14px rgba(1,6,18,.72);
+--grain:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22200%22%20height%3D%22200%22%3E%3Cfilter%20id%3D%22n%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%22.85%22%20numOctaves%3D%222%22%20stitchTiles%3D%22stitch%22%2F%3E%3CfeColorMatrix%20values%3D%220%200%200%200%201%200%200%200%200%201%200%200%200%200%201%200%200%200%20.34%20-.13%22%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%22200%22%20height%3D%22200%22%20filter%3D%22url(%23n)%22%2F%3E%3C%2Fsvg%3E");--block:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22200%22%20height%3D%22200%22%3E%3Cfilter%20id%3D%22n%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%22.85%22%20numOctaves%3D%222%22%20stitchTiles%3D%22stitch%22%2F%3E%3CfeColorMatrix%20values%3D%220%200%200%200%201%200%200%200%200%201%200%200%200%200%201%200%200%200%20.34%20-.13%22%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%22200%22%20height%3D%22200%22%20filter%3D%22url(%23n)%22%2F%3E%3C%2Fsvg%3E") 0 0/200px 200px,linear-gradient(rgba(4,14,34,.38),rgba(4,14,34,.38)),radial-gradient(ellipse 60% 90% at 18% 0%,rgba(44,82,134,.42) 0,rgba(44,82,134,0) 100%),radial-gradient(ellipse 50% 80% at 104% 60%,rgba(1,0,30,.6) 0,rgba(1,0,30,0) 100%),linear-gradient(96deg,rgba(7,38,69,.82) 0,rgba(11,45,86,.82) 26%,rgba(10,41,80,.82) 46%,rgba(6,28,66,.82) 62%,rgba(2,16,45,.82) 78%,rgba(1,0,30,.82) 100%);--accent:var(--link)}
+*{box-sizing:border-box}html{background:#030915;scroll-behavior:smooth;scroll-padding-top:132px}
+html::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(0deg,#07111f 0,rgba(7,17,31,0) 22%),var(--grain) 0 0/200px 200px,radial-gradient(ellipse 34% 96% at 106% 56%,#01001e 0,rgba(1,0,30,.82) 42%,rgba(1,0,30,0) 100%),radial-gradient(ellipse 18% 42% at 68% 40%,rgba(44,82,134,.6) 0,rgba(44,82,134,0) 100%),radial-gradient(ellipse 30% 30% at 56% 4%,rgba(40,78,128,.6) 0,rgba(40,78,128,0) 100%),radial-gradient(ellipse 34% 42% at 20% 104%,rgba(98,130,168,.55) 0,rgba(98,130,168,0) 100%),radial-gradient(ellipse 44% 62% at 26% 44%,rgba(38,70,112,.92) 0,rgba(38,70,112,0) 100%),linear-gradient(96deg,#072645 0,#0b2d56 26%,#0a2950 46%,#061c42 62%,#02102d 78%,#01001e 100%)}
+body{margin:0;background:transparent;color:var(--text);font:15px/1.55 Pretendard,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-variant-ligatures:none;-webkit-font-smoothing:antialiased}
+a{color:var(--link);text-decoration:none}a:hover{text-decoration:underline}
+:focus-visible{outline:2px solid #8ab4ff;outline-offset:2px;border-radius:8px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+.top{position:sticky;top:0;z-index:30;background:rgba(5,16,36,.72);-webkit-backdrop-filter:blur(22px) saturate(135%);backdrop-filter:blur(22px) saturate(135%);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:64px;flex-wrap:wrap;padding-top:8px;padding-bottom:8px}
+.brand{display:flex;align-items:center;gap:10px;color:var(--text);font-weight:750;font-size:19px;letter-spacing:-.04em}.brand:hover{text-decoration:none}
+.brand i{display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:var(--action);color:#fff;font-style:normal;font-size:17px;box-shadow:var(--edge)}
+.brand small{font-weight:500;font-size:13px;letter-spacing:0;color:var(--muted);margin-left:2px}
+.status{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:var(--soft)}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;background:var(--pill);border:1px solid var(--line);font-size:12.5px;color:var(--soft);white-space:nowrap}
+.chip a{color:inherit}.chip.live{color:#a7f3d0;background:rgba(52,211,153,.1);border-color:rgba(52,211,153,.28)}.chip.live::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ok)}
+.chip.down{color:#fde68a;background:rgba(251,191,36,.1);border-color:rgba(251,191,36,.3)}
+.hero{padding:56px 0 28px}.hero .wrap{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:40px;align-items:center}
+.kicker{display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:999px;background:var(--pill);border:1px solid var(--line);font-size:12.5px;color:var(--soft);letter-spacing:.02em}
+.kicker::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ok)}
+h1{margin:18px 0 14px;font-size:clamp(32px,3.7vw,50px);line-height:1.04;letter-spacing:-.045em;font-weight:760}
+h1 em{font-style:normal;color:var(--link)}
+.sub{margin:0 0 26px;font-size:clamp(16px,1.35vw,18.5px);color:var(--soft);max-width:54ch}
+.cta-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.fine{margin:16px 0 0;font-size:13px;color:var(--muted)}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.kpi{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;text-align:left;width:100%;min-height:100%;padding:18px 18px 16px;border-radius:20px;background:var(--block);border:1px solid var(--line);box-shadow:var(--edge),var(--drop);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:var(--text);cursor:pointer;font:inherit;transition:border-color .16s ease}
+.kpi:hover{border-color:var(--line-strong);background:var(--block)}
+.kpi .ico{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:var(--pill);color:var(--link);margin-bottom:12px}
+.kpi b{display:block;font-size:clamp(24px,2.5vw,32px);line-height:1.05;letter-spacing:-.03em;font-weight:740;font-variant-numeric:tabular-nums}
+.kpi span{display:block;margin-top:6px;font-size:14px;font-weight:600;color:var(--text)}
+.kpi small{display:block;margin-top:4px;font-size:12.5px;color:var(--muted);line-height:1.45}
+button{appearance:none;border:1px solid transparent;border-radius:12px;min-height:42px;padding:9px 16px;font:inherit;font-weight:650;font-size:14.5px;cursor:pointer;background:var(--action);color:#fff;box-shadow:var(--edge);transition:background-color .14s ease,border-color .14s ease,transform .12s ease}
+button:hover{background:var(--action-hover)}button:active{transform:scale(.985)}
+button.ghost{background:var(--pill);color:var(--text);border-color:var(--line)}button.ghost:hover{background:var(--pill-hover);border-color:var(--line-strong)}
+button.danger{background:rgba(248,113,113,.1);color:#fecaca;border-color:rgba(248,113,113,.32)}button.danger:hover{background:rgba(248,113,113,.18)}
+button:disabled{opacity:.5;cursor:not-allowed;transform:none}
+button.cta{min-height:52px;padding:12px 22px;font-size:16px;border-radius:14px;display:inline-flex;align-items:center;gap:10px;box-shadow:var(--edge),0 14px 30px -16px rgba(37,99,235,.9)}
+button.cta.ghost{box-shadow:var(--edge)}
+.tabs{position:sticky;top:64px;z-index:20;padding:10px 0;background:linear-gradient(180deg,rgba(5,16,36,.86),rgba(5,16,36,.62));-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.tablist{display:flex;gap:6px;flex-wrap:wrap;padding:4px;border-radius:16px;background:rgba(214,228,255,.06);width:fit-content;max-width:100%}
+.tablist button{min-height:38px;padding:7px 14px;border-radius:12px;background:transparent;color:var(--soft);border:0;box-shadow:none;font-weight:600;font-size:14px;white-space:nowrap}
+.tablist button:hover{background:var(--pill);color:var(--text)}
+.tablist button[aria-selected=true]{background:var(--ivory);color:var(--ink)}
+.tablist button .n{display:inline-block;margin-right:6px;opacity:.75;font-variant-numeric:tabular-nums}
+main{padding:24px 0 72px;display:block}.panel{display:grid;gap:16px}.panel[hidden]{display:none}
+.card{background:var(--block);border:1px solid var(--line);border-radius:20px;padding:22px;box-shadow:var(--edge),var(--drop);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);min-width:0}
+.card h2{margin:0 0 6px;font-size:19px;letter-spacing:-.02em;line-height:1.25}.card h3{margin:20px 0 8px;font-size:15.5px;letter-spacing:-.01em}
+.lead{margin:0 0 14px;color:var(--soft);max-width:108ch}.card .lead:last-child{margin-bottom:0}
+.eyebrow{display:block;margin-bottom:8px;font-size:12px;font-weight:650;letter-spacing:.08em;text-transform:uppercase;color:var(--link)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+input,select{min-height:42px;max-width:100%;background:var(--control);color:var(--text);border:1px solid var(--line-strong);border-radius:12px;padding:8px 12px;font:inherit;font-size:14.5px}
+input[type=checkbox]{min-height:0;width:16px;height:16px;accent-color:var(--action);vertical-align:-2px;margin-right:6px}
+.row input[size]{flex:1 1 220px;min-width:0}input::placeholder{color:#7f92b3}
+label.muted{display:inline-flex;align-items:center}
+.flow{list-style:none;margin:6px 0 18px;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;counter-reset:f}
+.flow li{counter-increment:f;padding:12px 12px 12px;border-radius:14px;background:rgba(214,228,255,.06);border:1px solid var(--line);font-size:13px;color:var(--soft);line-height:1.4}
+.flow li::before{content:counter(f);display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--pill-hover);color:var(--text);font-size:12px;font-weight:700;margin-bottom:8px}
+.flow li b{display:block;color:var(--text);font-size:13.5px;margin-bottom:2px}
+table{width:100%;border-collapse:collapse;font-size:13.5px;margin:6px 0}th,td{border-bottom:1px solid var(--line);padding:9px 10px;text-align:left;vertical-align:top;overflow-wrap:break-word}td code,td a{overflow-wrap:anywhere}
+th{color:var(--muted);font-weight:600;font-size:12px;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}tr:last-child td{border-bottom:0}
 .ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}.muted{color:var(--muted)}
-code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}pre{background:#0b1226;border:1px solid var(--line);border-radius:8px;padding:10px;overflow:auto;max-height:320px;white-space:pre-wrap;word-break:break-all}
-.pill{display:inline-block;padding:2px 8px;border-radius:999px;border:1px solid var(--line);font-size:12px;margin:2px 4px 2px 0}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:860px){.grid2{grid-template-columns:1fr}}
-a{color:var(--accent)}.status span{margin-right:14px}.hero{border-color:var(--accent);box-shadow:0 0 0 1px #2a4a8a inset}.pq{display:inline-block;padding:2px 9px;border-radius:999px;background:#13324f;border:1px solid #2e6fb0;color:#bfe1ff;font-size:12px;font-weight:600}.step{border-left:3px solid var(--line);padding:6px 10px;margin:8px 0}.step.done{border-color:var(--ok)}.step.fail{border-color:var(--bad)}
+b.ok,b.bad,b.warn{display:inline-block;padding:1px 10px;border-radius:999px;font-weight:650;font-size:.93em;border:1px solid;white-space:nowrap}
+b.ok{background:rgba(52,211,153,.11);border-color:rgba(52,211,153,.3);color:#a7f3d0}b.bad{background:rgba(248,113,113,.11);border-color:rgba(248,113,113,.32);color:#fecaca}b.warn{background:rgba(251,191,36,.1);border-color:rgba(251,191,36,.3);color:#fde68a}
+code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px}code{color:#d7e3f8;overflow-wrap:anywhere}
+pre{background:rgba(2,9,24,.62);border:1px solid var(--line);border-radius:12px;padding:12px 14px;overflow:auto;max-height:320px;white-space:pre-wrap;word-break:break-all;color:#d7e3f8;margin:8px 0}
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;border:1px solid var(--line);font-size:12px;margin:2px 4px 2px 0}
+.pq{display:inline-flex;align-items:center;gap:6px;padding:3px 11px;border-radius:999px;background:rgba(156,197,255,.12);border:1px solid rgba(156,197,255,.34);color:#cfe3ff;font-size:12.5px;font-weight:650}
+.pq::before{content:"";width:7px;height:7px;border-radius:2px;background:var(--link);transform:rotate(45deg)}
+.step{position:relative;margin:10px 0;padding:12px 14px 12px 16px;border-radius:14px;background:rgba(214,228,255,.05);border:1px solid var(--line);border-left:3px solid var(--line-strong);overflow-wrap:anywhere}
+.step.done{border-left-color:var(--ok)}.step.fail{border-left-color:var(--bad)}.step>b:first-child{margin-right:6px}.step p{margin:8px 0}
+#iPresets button{min-height:34px;padding:5px 12px;font-size:13px;border-radius:999px}td button{min-height:32px;padding:4px 12px;font-size:13px;border-radius:10px}
+.foot{border-top:1px solid var(--line);padding:22px 0 40px;color:var(--muted);font-size:13px}.foot .wrap{display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between}
+@media(max-width:980px){.hero{padding-top:36px}.hero .wrap{grid-template-columns:1fr;gap:28px}.flow{grid-template-columns:repeat(3,minmax(0,1fr))}.grid2{grid-template-columns:1fr}}
+@media(max-width:700px){.wrap{padding:0 16px}.top .wrap{min-height:56px}.tabs{position:static}.brand small{display:none}.card{padding:18px 16px;border-radius:18px}table{display:block;overflow-x:auto}.tablist{width:100%}.tablist button{flex:1 1 auto}}
+@media(max-width:520px){.kpi{padding:14px 14px 12px;border-radius:16px}.kpi small{display:none}.kpi b{font-size:21px}.kpi .ico{margin-bottom:8px}.flow{grid-template-columns:1fr 1fr}button.cta{width:100%;justify-content:center}.status .chip.opt{display:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}button{transition:none}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.top,.tabs{background:#06142b}}
 </style></head><body>
-<header><h1>DalloPay Trusted Payment Agent<small>Concordium Testnet · x402 V1 sponsored payments · CIS-8004 + CIS-8 · Concordium ID · on-chain audit trail · <a href="/deck">pitch deck</a></small></h1>
-<div class="status muted" id="status">Loading live status…</div></header>
-<main>
-<section class="hero"><h2><span class="num">★</span>One click: identity-gated cross-chain settlement</h2>
-<p class="lead">The whole trust chain in one run, every step live on chain: the seller's CIS-8004 badge and CIS-8 payout keys → the buyer's Concordium ID proof (age ≥ 18, zero-knowledge) → an x402 payment in a PLT (EUDemo) by buyer agent #2008 (its own, separate identity) with a sponsored V1 transaction → the invoice priced in USD at a live market quote → <b>a real Base Sepolia settlement</b> to the merchant's CIS-8-bound wallet (ERC-4337, gas sponsored, a test dollar token that settles each payment once) and a Solana devnet transfer signed by the agent, both with the Concordium transaction in the memo → a receipt signed with <b>ML-DSA-65</b> (post-quantum, FIPS 204) and Ed25519, anchored with RegisterData. About a minute.</p>
-<div class="row"><button onclick="runSettlement()" id="xBtn">Run the whole flow</button><span class="muted">or open the last one:</span><button class="ghost" onclick="lastSettlement()">Latest settlement</button></div>
-<div id="xOut"></div></section>
+<header class="top"><div class="wrap"><a class="brand" href="/"><i>D</i>DalloPay<small>Trusted Payment Agent · Concordium testnet</small></a>
+<div class="status" id="status"><span class="chip">Loading live status…</span></div></div></header>
 
-<section><h2><span class="num">1</span>Merchant identity: CIS-8004 badge &amp; CIS-8 cross-chain owner</h2>
-<p class="lead">Resolved live through Concordium's hosted Agent Registry MCP. The agent card is fetched and re-hashed here; DalloPay's Base and Solana payout keys are checked with CIS-8 <code>owner_of_key</code>.</p>
-<div class="row"><input id="badge" size="28" value="JyP9YR7FtcBfA9LCHLQHU"><button onclick="verifyBadge()">Verify badge</button></div>
+<section class="hero"><div class="wrap"><div>
+<span class="kicker">Concordium Trusted Agents · live on testnet</span>
+<h1>Identity first.<br><em>Then the money moves.</em></h1>
+<p class="sub">A payment agent for AI agents on Concordium. Both sides show a verified CIS-8004 badge, the buyer proves its age in zero knowledge, the payment costs the payer 0 CCD, and the merchant is settled on Base and Solana, with a post-quantum receipt for every step.</p>
+<div class="cta-row"><button class="cta" onclick="runFromHero()"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5-11-6.5Z"/></svg>Run One-Click Settlement</button><button class="cta ghost" onclick="goTab('audit',true)">Verify it yourself</button><a href="/deck" style="margin-left:6px">Pitch deck →</a></div>
+<p class="fine">About 45 seconds · testnet only · every result links to a public explorer</p>
+</div>
+<div class="kpis" aria-label="Key results">
+<button class="kpi" onclick="goTab('interop',true)"><div class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="4.5" cy="6" r="1.8"/><circle cx="19.5" cy="6" r="1.8"/><circle cx="4.5" cy="18" r="1.8"/><circle cx="19.5" cy="18" r="1.8"/><path d="M9.6 10.3 6 7.2M14.4 10.3 18 7.2M9.6 13.7 6 16.8M14.4 13.7 18 16.8"/></svg></div><b id="kpiTeams">10</b><span>teams' x402 sellers checked</span><small id="kpiTeamsSub">3 paid · 6 refused before signing</small></button>
+<button class="kpi" onclick="goTab('flow',true)"><div class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17h18M5 17V9M19 17V9M5 9c3 4 11 4 14 0M9 17v-5M15 17v-5M12 17v-6"/></svg></div><b>Base + Solana</b><span>cross-chain settlement</span><small id="kpiSettle">real Base Sepolia (ERC-4337) and Solana devnet transactions</small></button>
+<button class="kpi" onclick="goTab('audit',true)"><div class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v6c0 4.2 2.9 7.6 7 9 4.1-1.4 7-4.8 7-9V6l-7-3Z"/><path d="m9 12 2.2 2.2L15.2 10"/></svg></div><b>ML-DSA-65</b><span>post-quantum signatures</span><small>FIPS 204 + Ed25519 on every receipt and audit anchor; key pinned on chain</small></button>
+<button class="kpi" onclick="goTab('x402',true)"><div class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M9.5 9.2c0-1.4 1.1-2.2 2.5-2.2s2.5.8 2.5 2.2v5.6c0 1.4-1.1 2.2-2.5 2.2s-2.5-.8-2.5-2.2Z"/></svg></div><b>0 CCD</b><span>payer fee</span><small>x402 with V1 sponsored transactions, in CCD and in a PLT</small></button>
+</div></div></section>
+
+<nav class="tabs" id="tabs" aria-label="Sections"><div class="wrap"><div class="tablist" role="tablist">
+<button role="tab" id="tabbtn-flow" aria-controls="tab-flow" aria-selected="true" onclick="goTab('flow')"><span class="n">①</span>One-Click Flow</button>
+<button role="tab" id="tabbtn-identity" aria-controls="tab-identity" aria-selected="false" tabindex="-1" onclick="goTab('identity')"><span class="n">②</span>Identity &amp; Guard</button>
+<button role="tab" id="tabbtn-x402" aria-controls="tab-x402" aria-selected="false" tabindex="-1" onclick="goTab('x402')"><span class="n">③</span>x402 &amp; PLT</button>
+<button role="tab" id="tabbtn-interop" aria-controls="tab-interop" aria-selected="false" tabindex="-1" onclick="goTab('interop')"><span class="n">④</span>Interop (10 Teams)</button>
+<button role="tab" id="tabbtn-audit" aria-controls="tab-audit" aria-selected="false" tabindex="-1" onclick="goTab('audit')"><span class="n">⑤</span>Audit &amp; PQC Verify</button>
+</div></div></nav>
+
+<main><div class="wrap">
+<section class="panel" id="tab-flow" role="tabpanel" aria-labelledby="tabbtn-flow">
+<div class="card"><span class="eyebrow">One click</span><h2>Identity-gated cross-chain settlement</h2>
+<p class="lead">One run, every step live on chain. Nothing settles unless every identity gate holds, and it settles only to the wallets the merchant bound to its badge in CIS-8.</p>
+<ol class="flow"><li><b>Seller badge</b>CIS-8004 #1776 and its CIS-8 payout keys</li><li><b>ZK age proof</b>buyer #2008 proves age ≥ 18, nothing revealed</li><li><b>x402 payment</b>0.25 EUDemo (PLT), payer fee 0 CCD</li><li><b>Live quote</b>invoice priced in USD from market sources</li><li><b>Settlement</b>real Base Sepolia and Solana devnet transactions</li><li><b>PQ receipt</b>ML-DSA-65 + Ed25519, anchored on chain</li></ol>
+<div class="row"><button onclick="runSettlement()" id="xBtn">Run One-Click Settlement</button><button class="ghost" onclick="lastSettlement()">Show the latest settlement</button></div>
+<div id="xOut"></div></div>
+</section>
+
+<section class="panel" id="tab-identity" role="tabpanel" aria-labelledby="tabbtn-identity" hidden>
+<div class="card"><span class="eyebrow">CIS-8004 · CIS-8</span><h2>Merchant badge and cross-chain payout keys</h2>
+<p class="lead">Resolved live through Concordium's hosted Agent Registry MCP. The agent card is fetched and re-hashed here; the Base and Solana payout keys are checked with CIS-8 <code>owner_of_key</code>.</p>
+<div class="row"><input id="badge" size="28" value="JyP9YR7FtcBfA9LCHLQHU" aria-label="Badge token address"><button onclick="verifyBadge()">Verify badge</button></div>
 <div id="badgeOut"></div>
-<div class="row"><select id="xchain" onchange="fillKey(true)"><option value="base">Base (secp256k1 uncompressed)</option><option value="solana">Solana (ed25519)</option></select><input id="xkey" size="60" placeholder="external public key hex"><button class="ghost" onclick="checkKey()">owner_of_key</button></div>
-<div id="keyOut"></div></section>
+<div class="row"><select id="xchain" onchange="fillKey(true)" aria-label="External chain"><option value="base">Base (secp256k1 uncompressed)</option><option value="solana">Solana (ed25519)</option></select><input id="xkey" size="60" placeholder="external public key hex" aria-label="External public key"><button class="ghost" onclick="checkKey()">owner_of_key</button></div>
+<div id="keyOut"></div></div>
+<div class="grid2">
+<div class="card"><span class="eyebrow">Pre-flight Guard</span><h2>Refused before any transaction exists</h2>
+<p class="lead">Each button calls the real invoice API. The guard re-checks badge status, card hash and payTo ownership, answers 403 / 400 / 409 and writes the refusal to the audit log.</p>
+<div class="row"><button class="danger" onclick="guardWrongPayTo()">payTo ≠ badge owner</button><button class="danger" onclick="guardRevoked()">Revoked badge</button><button class="danger" onclick="guardForeign()">Non-official registry</button><button class="danger" onclick="guardHighValue()">150 CCD without ID proof</button></div>
+<div id="guardOut"></div></div>
+<div class="card"><span class="eyebrow">Concordium ID · Verify &amp; Access</span><h2>Zero-knowledge age gate</h2>
+<p class="lead">The request is anchored on chain, the holder answers with a zero-knowledge presentation, and only an audit-record hash is kept and anchored. No personal data is stored.</p>
+<div class="row"><button onclick="zkRequest()">Create anchored request</button><button class="ghost" id="zkWalletBtn" onclick="zkProve()" disabled>Prove with Concordium Wallet</button><button class="ghost" id="zkDemoBtn" onclick="zkDemo()" disabled>Prove with the demo identity</button></div>
+<div id="zkOut"></div></div>
+</div>
+</section>
 
-<section><h2><span class="num">2</span>Pre-flight Guard: blocked before any transaction exists</h2>
-<p class="lead">Each scenario calls the real invoice API. The guard re-checks badge status, card hash and payTo ownership, then refuses with 403/400/409 and records the refusal in the audit log.</p>
-<div class="row"><button class="danger" onclick="guardWrongPayTo()">payTo ≠ badge owner</button><button class="danger" onclick="guardRevoked()">Revoked CIS-8004 badge</button><button class="danger" onclick="guardForeign()">Badge from a non-official registry</button><button class="danger" onclick="guardHighValue()">150 CCD without Concordium ID proof</button></div>
-<div id="guardOut"></div></section>
+<section class="panel" id="tab-x402" role="tabpanel" aria-labelledby="tabbtn-x402" hidden>
+<div class="card"><span class="eyebrow">HTTP 402 · V1 sponsored transaction</span><h2>x402 payment, payer fee 0 CCD</h2>
+<p class="lead">The payer agent signs as <b>sender only</b>; the facilitator adds the <b>sponsor</b> signature, submits to testnet and waits for finality.</p>
+<div class="row">Amount <input id="amount" value="0.01" size="8" aria-label="Amount"> <select id="asset" onchange="assetChanged()" aria-label="Asset"><option value="CCD">CCD (demo max 0.05)</option><option value="EUDemo">EUDemo PLT, smallest units (demo max 1000000 = 1 EUDemo)</option></select> <label class="muted"><input type="checkbox" id="reqBuyer"> require the payer agent’s own CIS-8004 badge</label></div>
+<div class="row"><button onclick="startPayment()" id="payBtn">Run full x402 flow</button> <button class="ghost" onclick="replay()" id="replayBtn" disabled>Replay the signature on a new invoice</button></div>
+<div id="payOut"></div></div>
+<div class="card"><span class="eyebrow">Any wallet</span><h2>Pay from your own Concordium wallet</h2>
+<p class="lead">Send the amount to the merchant with the invoice id as the memo. You pay your own network fee. The payment is accepted only if recipient, amount and memo match on chain.</p>
+<div class="row">Amount <input id="dAmount" value="0.01" size="8" aria-label="Amount in CCD"> CCD <button onclick="directInvoice()" id="dBtn">Create an invoice to pay from my wallet</button></div><div id="directOut"></div></div>
+<div class="grid2"><div class="card"><span class="eyebrow">PLT</span><h2>Protocol-Level Tokens</h2><p class="lead">PLT payments use the same sponsored <code>tokenUpdate</code> path; decimals are read from chain, never from the server.</p><button class="ghost" onclick="loadPlt()">List testnet PLTs</button><div id="pltOut"></div></div>
+<div class="card"><span class="eyebrow">For agents</span><h2>MCP and A2A</h2><pre>POST ${publicUrl}/mcp
+GET  ${publicUrl}/.well-known/agent-card.json
+GET  ${publicUrl}/x402/invoices/{id}   (402 → PAYMENT-SIGNATURE → 200)
+GET  ${publicUrl}/facilitator/supported</pre><button class="ghost" onclick="mcpList()">tools/list via /mcp</button><div id="mcpOut"></div></div></div>
+</section>
 
-<section><h2><span class="num">3</span>HTTP 402 payment with a V1 sponsored transaction</h2>
-<p class="lead">The demo payer agent signs as <b>sender only</b>; the facilitator adds the <b>sponsor</b> signature, submits to testnet and waits for finality. The payer's fee is 0 CCD.</p>
-<div class="row">Amount <input id="amount" value="0.01" size="8"> <select id="asset" onchange="assetChanged()"><option value="CCD">CCD (demo max 0.05)</option><option value="EUDemo">EUDemo PLT, smallest units (demo max 1000000 = 1 EUDemo)</option></select> <label class="muted"><input type="checkbox" id="reqBuyer"> require the payer agent’s own CIS-8004 badge (two-way check)</label> <button onclick="startPayment()" id="payBtn">Run full x402 flow</button> <button class="ghost" onclick="replay()" id="replayBtn" disabled>Replay the signature on a new invoice</button></div>
-<div id="payOut"></div><h3 style="margin:18px 0 6px">Or pay from your own Concordium wallet</h3><p class="lead">Anyone can pay a DalloPay invoice from their own testnet account: send the amount to the merchant with the invoice id as the memo. You pay your own network fee. The page finds the payment on chain and accepts it only if recipient, amount and memo match.</p><div class="row">Amount <input id="dAmount" value="0.01" size="8"> CCD <button onclick="directInvoice()" id="dBtn">Create an invoice to pay from my wallet</button></div><div id="directOut"></div></section>
+<section class="panel" id="tab-interop" role="tabpanel" aria-labelledby="tabbtn-interop" hidden>
+<div class="card"><span class="eyebrow">Ecosystem interop</span><h2>Run our buyer's guard on any team's x402 seller</h2>
+<p class="lead">Before it would sign, the buyer agent checks the seller: an x402 v2 402 answer, a CIS-8004 agent named in the seller's own card, that badge Active with its anchored card hash, the card bound to the seller's origin, and <b>payTo = the agent's on-chain wallet</b>, then the spend mandate. Anything it cannot confirm is a refusal. This page only checks; it never pays.</p>
+<div class="row"><input id="iUrl" size="70" placeholder="https://… an x402 resource that answers HTTP 402" aria-label="Seller URL"><select id="iMethod" aria-label="Method"><option>GET</option><option>POST</option></select><input id="iBody" size="24" placeholder="POST body (JSON)" aria-label="POST body"><button onclick="interopCheck()">Run the guard live</button></div>
+<div class="row" id="iPresets"></div><div id="iOut"></div></div>
+<div class="card"><span class="eyebrow">Recorded run</span><h2>Paid where the guard passed, refused before signing everywhere else</h2><div id="iRuns" class="muted">Loading…</div></div>
+</section>
 
-<section><h2><span class="num">4</span>EU AI Act Article 12 audit trail, anchored on chain</h2>
-<p class="lead">Every invoice, guard decision, payment and proof is a SHA-256 hash-chained entry. The head hash and Merkle root are registered on Concordium with <code>RegisterData</code>; verification re-reads the bytes from chain and recomputes them from the log.</p>
+<section class="panel" id="tab-audit" role="tabpanel" aria-labelledby="tabbtn-audit" hidden>
+<div class="card"><span class="eyebrow">EU AI Act Article 12</span><h2>Audit trail, anchored on chain and signed post-quantum</h2>
+<p class="lead">Every invoice, guard decision, payment and proof is a SHA-256 hash-chained entry. The head hash and Merkle root are registered on Concordium with <code>RegisterData</code>; each anchor is signed with ML-DSA-65 and Ed25519. Verification re-reads the bytes from chain and recomputes them from the log.</p>
 <div class="row"><button onclick="loadAudit()">Refresh &amp; verify chain</button><button class="ghost" onclick="anchorNow()">Anchor head now</button></div>
-<div class="grid2"><div id="auditOut"></div><div id="anchorOut"></div></div></section>
-
-<section><h2><span class="num">5</span>Concordium ID (Verify &amp; Access) zero-knowledge gate</h2>
-<p class="lead">High-value invoices (≥ 100 CCD) and merchant settlement need a proof of age ≥ 18. The request is anchored on chain (CCDVRA); the wallet answers with a zero-knowledge presentation; only an audit-record hash is kept and anchored (CCDVAA). No personal data is stored.</p>
-<div class="row"><button onclick="zkRequest()">Create anchored verification request</button><button class="ghost" id="zkWalletBtn" onclick="zkProve()" disabled>Prove with Concordium Wallet</button><button class="ghost" id="zkDemoBtn" onclick="zkDemo()" disabled>No wallet? Prove with the DalloPay testnet demo identity</button></div>
-<div id="zkOut"></div></section>
-
-<section><h2><span class="num">6</span>Ecosystem interop: our buyer agent checks other teams' sellers</h2>
-<p class="lead">DalloPay's buyer agent runs its Pre-flight Guard against any live x402 seller before it would sign: an x402 v2 402 answer, a CIS-8004 agent named in the seller's own card, that badge Active with its anchored card hash, the card bound to the seller's origin, and <b>payTo = the agent's on-chain wallet</b>, then the spend mandate. Fail-closed: anything it cannot confirm is a refusal. This page only checks; it never pays.</p>
-<div class="row"><input id="iUrl" size="70" placeholder="https://… an x402 resource that answers HTTP 402"><select id="iMethod"><option>GET</option><option>POST</option></select><input id="iBody" size="24" placeholder="POST body (JSON)"><button onclick="interopCheck()">Run the guard live</button></div>
-<div class="row" id="iPresets"></div><div id="iOut"></div>
-<h3 style="margin:18px 0 6px">Recorded run: paid where the guard passed, refused before signing everywhere else</h3><div id="iRuns" class="muted">Loading…</div></section>
-
-<section><h2><span class="num">7</span>Verify everything yourself (no install, ~10 s)</h2>
-<p class="lead">The verifier below contains no DalloPay code: Node's own OpenSSL checks the ML-DSA-65 and Ed25519 signatures, and every chain fact is read from public endpoints (Concordium wallet-proxy, the official Agent Registry MCP, Solana devnet and Base Sepolia RPC). Node 24+ for ML-DSA.</p>
+<div class="grid2"><div id="auditOut"></div><div id="anchorOut"></div></div></div>
+<div class="card"><span class="eyebrow">No install · about 10 seconds</span><h2>Verify everything yourself</h2>
+<p class="lead">This verifier contains no DalloPay code: Node's own OpenSSL checks the ML-DSA-65 and Ed25519 signatures, and every chain fact is read from public endpoints (Concordium wallet-proxy, the official Agent Registry, Solana devnet and Base Sepolia RPC). Node 24+ for ML-DSA.</p>
 <pre>curl -s https://raw.githubusercontent.com/Xx1132/dallopay-concordium-agent/main/scripts/verify.mjs | node --input-type=module -
 curl -s ${publicUrl}/.well-known/attestation-keys.json
 curl -s ${publicUrl}/api/settlements | head -c 600
 curl -s ${publicUrl}/api/interop/runs | head -c 600</pre>
-<div id="pqKey" class="muted"></div></section>
-
-<section class="grid2"><div><h2>Protocol-Level Tokens</h2><p class="lead">PLT payments use the same sponsored <code>tokenUpdate</code> path; decimals are read from chain, never from the server.</p><button class="ghost" onclick="loadPlt()">List testnet PLTs</button><div id="pltOut"></div></div>
-<div><h2>For agents</h2><p class="lead">Remote MCP (Streamable HTTP) and A2A card:</p><pre>POST ${publicUrl}/mcp
-GET  ${publicUrl}/.well-known/agent-card.json
-GET  ${publicUrl}/x402/invoices/{id}   (402 → PAYMENT-SIGNATURE → 200)
-GET  ${publicUrl}/facilitator/supported</pre><button class="ghost" onclick="mcpList()">tools/list via /mcp</button><div id="mcpOut"></div></div></section>
-</main>
+<div id="pqKey" class="muted"></div></div>
+</section>
+</div></main>
+<footer class="foot"><div class="wrap"><span>DalloPay Trusted Payment Agent · Concordium testnet, Base Sepolia, Solana devnet · test tokens only</span><span><a href="https://github.com/Xx1132/dallopay-concordium-agent">GitHub</a> · <a href="/deck">Pitch deck</a> · <a href="/.well-known/agent-card.json">Agent card</a> · <a href="/api/status">Status</a> · <a href="https://dallopay.com">dallopay.com</a></span></div></footer>
 <script>
 const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const short=h=>h?esc(h.slice(0,10))+'…'+esc(h.slice(-6)):'—', tx=h=>h?'<a target=_blank href="https://ccdexplorer.io/testnet/transaction/'+h+'">'+short(h)+' ↗</a>':'—';
@@ -89,7 +189,7 @@ const b64=s=>JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s),c=>c.ch
 async function api(path,opt={}){const r=await fetch(path,{...opt,headers:{'content-type':'application/json',...(opt.headers||{})}});let body;try{body=await r.json()}catch{body=null}return{status:r.status,body,headers:r.headers}}
 async function busy(btn,fn){btn&&(btn.disabled=true);try{await fn()}catch(e){alert(e.message)}finally{btn&&(btn.disabled=false)}}
 let STATUS=null,LAST=null;function fillKey(force){const k=STATUS?.settlementKeys?.[$('xchain').value];if(k&&(force||!$('xkey').value))$('xkey').value=k}
-async function loadStatus(){const {body:s}=await api('/api/status');STATUS=s;fillKey(false);$('status').innerHTML='<span>'+(s.node?'<span class=ok>●</span> testnet genesis '+short(s.node.genesis)+' · finalized '+short(s.node.lastFinalizedBlock):'<span class=warn>●</span> node: '+esc(s.nodeError))+'</span><span>fee payer '+acct(s.facilitator?.feePayer)+'</span><span>audit #'+s.audit.seq+'</span><span>last anchor '+tx(s.lastAnchor?.txHash)+'</span>'}
+async function loadStatus(){const {body:s}=await api('/api/status');STATUS=s;fillKey(false);$('status').innerHTML=(s.node?'<span class="chip live">Testnet live</span>':'<span class="chip down">node unreachable</span>')+(s.halt&&s.halt.halted?'<span class="chip down">halted by operator</span>':'')+'<span class="chip opt">fee payer '+acct(s.facilitator?.feePayer)+'</span><span class="chip">audit #'+s.audit.seq+'</span><span class="chip opt">last anchor '+tx(s.lastAnchor?.txHash)+'</span>'}
 async function verifyBadge(){busy(event?.target,async()=>{const {status,body:b}=await api('/api/badge/'+encodeURIComponent($('badge').value.trim()));if(status!==200){$('badgeOut').innerHTML=pre(b);return}
 const c=b.checks;$('badgeOut').innerHTML='<table><tr><th>Check</th><th>Result</th></tr>'+Object.entries(c).map(([k,v])=>'<tr><td>'+k+'</td><td>'+mark(v)+'</td></tr>').join('')+
 '<tr><td>owner</td><td>'+acct(b.owner)+'</td></tr><tr><td>agent wallet</td><td>'+acct(b.agentWallet)+'</td></tr><tr><td>card</td><td><a target=_blank href="'+esc(b.agentUri)+'">'+esc(b.agentUri)+'</a><br>sha256 '+short(b.card?.sha256)+' · on-chain '+short(b.metadataHash)+'</td></tr>'+
@@ -174,6 +274,13 @@ async function zkProve(){busy($('zkWalletBtn'),async()=>{if(!window.concordium){
 const mod=await import('/zk-wallet.js');const presentation=await mod.prove(ZK.request);const r=await api('/api/zk/verify',{method:'POST',body:JSON.stringify({sessionId:ZK.sessionId,presentation})});$('zkOut').insertAdjacentHTML('beforeend',pre(r.body))})}
 async function loadPlt(){busy(event?.target,async()=>{const {body}=await api('/api/plt');$('pltOut').innerHTML='<table><tr><th>token</th><th>name</th><th>decimals</th><th>paused</th></tr>'+body.slice(0,12).map(t=>'<tr><td>'+esc(t.tokenId)+'</td><td>'+esc(t.name)+'</td><td>'+t.decimals+'</td><td>'+t.paused+'</td></tr>').join('')+'</table>'})}
 async function mcpList(){busy(event?.target,async()=>{const r=await fetch('/mcp',{method:'POST',headers:{'content-type':'application/json',accept:'application/json, text/event-stream'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/list'})});const j=await r.json();$('mcpOut').innerHTML=pre(j.result?.tools?.map(t=>t.name)??j)})}
+const TABS=['flow','identity','x402','interop','audit'];
+function goTab(t,scroll){if(TABS.indexOf(t)<0)t='flow';TABS.forEach(x=>{const on=x===t;$('tab-'+x).hidden=!on;const b=$('tabbtn-'+x);b.setAttribute('aria-selected',on?'true':'false');b.tabIndex=on?0:-1});try{history.replaceState(null,'','#'+t)}catch(e){}if(scroll)$('tabs').scrollIntoView({block:'start'})}
+function runFromHero(){goTab('flow',true);if(!$('xBtn').disabled)runSettlement()}
+document.querySelector('.tablist').addEventListener('keydown',e=>{const i=TABS.indexOf((document.activeElement.id||'').replace('tabbtn-',''));if(i<0)return;let j=-1;if(e.key==='ArrowRight')j=(i+1)%TABS.length;else if(e.key==='ArrowLeft')j=(i+TABS.length-1)%TABS.length;else if(e.key==='Home')j=0;else if(e.key==='End')j=TABS.length-1;if(j<0)return;e.preventDefault();goTab(TABS[j]);$('tabbtn-'+TABS[j]).focus()});
+async function loadKpis(){try{const {body:r}=await api('/api/interop/runs');if(r&&r.recorded){$('kpiTeams').textContent=r.summary.checked;$('kpiTeamsSub').textContent=r.summary.paid+' paid · '+r.summary.refused+' refused before signing'}}catch(e){}
+try{const {body:l}=await api('/api/settlements');if(Array.isArray(l)){const n=l.filter(x=>x.status==='SETTLED').length;if(n)$('kpiSettle').textContent=n+' recent settlements read back from Base Sepolia and Solana devnet'}}catch(e){}}
+goTab((location.hash||'').slice(1)||'flow');loadKpis();
 loadStatus();verifyBadge();loadAudit();
 </script></body></html>`
 }
