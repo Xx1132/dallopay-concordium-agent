@@ -25,6 +25,8 @@ import { INTEROP_RECORD } from './interop-record.js'
 import { PRODUCTION_INTEROP } from './interop-production.js'
 import { checkEndpoint, checkCard, NETWORKS as GUARD_NETWORKS, VERSION as GUARD_VERSION } from '../packages/guard/x402-guard.mjs'
 import { openapi } from './openapi.js'
+import { SELLER_PROOF } from './seller-proof.js'
+import { judgeCard } from './card.js'
 
 const json = (body, status = 200, extra = {}) => new Response(JSON.stringify(body, (k, v) => typeof v === 'bigint' ? v.toString() : v, 2), {
   status, headers: {'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*',
@@ -48,7 +50,7 @@ function formatUnits(units, decimals) {
 }
 
 export function createApp({store, chain, sponsor, payer, publicUrl, settlementKeys = {}, reg = registry, zk = null, background = p => p.catch(() => {}), plt = {info: pltInfo, list: listPlts}, adminToken = null,
-  attestationSeed = null, solana = createSolana(), evm = createEvm(), aa = createAa({evm}), baseSettlement = BASE_SETTLEMENT, quote = settlementQuote, catalog = dallopayAssets, interopFetch = (...a) => fetch(...a), healthTtlMs = 15000}) {
+  attestationSeed = null, solana = createSolana(), evm = createEvm(), aa = createAa({evm}), baseSettlement = BASE_SETTLEMENT, quote = settlementQuote, catalog = dallopayAssets, interopFetch = (...a) => fetch(...a), healthTtlMs = 15000, doctorFetch = (...a) => fetch(...a), doctorTtlMs = 1800000}) {
   const audit = createAuditLog(store, {agent: {badge: DALLOPAY.badge, agentId: DALLOPAY.agentId}})
   // Post-quantum attestations (ML-DSA-65 + Ed25519) and the cross-chain settlement treasury keys.
   const keys = attestationSeed ? deriveAttestationKeys(attestationSeed) : null
@@ -162,6 +164,20 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
     return {ok: true, checks, receipt: {...publicInvoice(store.invoice(inv.id)), payerFeeMicroCcd: s.cost ?? null, audit: entry.seq}}
   }
   let healthCache = null
+  const DOCTOR = 'https://x402-doctor.fizzl.eu/api/v1/concordium/seller'
+  const INDEXER_AGENTS = owner => `${TESTNET.indexer}/agents?owner=${encodeURIComponent(owner)}&limit=50&network=${TESTNET.name}`
+  const judgeCardUrl = account => `${publicUrl}/agents/judge/${account}/agent-card.json`
+  const normalizeAccount = a => { try { return AccountAddress.toBase58(AccountAddress.fromBase58(String(a ?? '').trim())) } catch { throw new HttpError(400, 'invalid_account', 'Expected a Concordium account address') } }
+  /** The standing invoice behind /x402/pay: reused until it is paid or has less than five minutes left. */
+  async function standingInvoice() {
+    const cur = store.one("SELECT v FROM settings WHERE k='standing_invoice'")
+    const id = cur ? JSON.parse(cur.v).id : null
+    const inv = id ? store.invoice(id) : null
+    if (inv && inv.status === 'OPEN' && inv.expires - nowSeconds() > 300) return inv
+    const fresh = await api.createInvoice({badge: DALLOPAY.badge, amount: '0.01', description: 'DalloPay standing x402 resource: 0.01 test CCD, payer fee 0'}, {})
+    saveSetting('standing_invoice', {id: fresh.invoice.id})
+    return store.invoice(fresh.invoice.id)
+  }
 
   const api = {
     async setHalt({halted, reason} = {}) {
@@ -293,7 +309,7 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
         const entry = await audit.append('guard.blocked', {phase: paymentHeader ? 'settle' : 'challenge', invoice: id, code: verdict.code, failed: verdict.checks.filter(c => !c.pass).map(c => c.id)})
         return json({error: verdict.code, message: verdict.reason, checks: verdict.checks, audit: entry.seq}, verdict.status)
       }
-      const required = paymentRequired(inv, facilitator.feePayer, resourceUrl)
+      const required = paymentRequired(inv, facilitator.feePayer, resourceUrl, undefined, {routeTemplate: new URL(resourceUrl).pathname === '/x402/pay' ? '/x402/pay' : '/x402/invoices/:id'})
       if (!paymentHeader) {
         return json({...required, guard: verdict.checks}, 402, {'PAYMENT-REQUIRED': x402h.encodePaymentRequiredHeader(required)})
       }
@@ -832,6 +848,95 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
       }
     },
 
+    // ---- The standing x402 resource ------------------------------------------------------------------
+    /** GET /x402/pay: always answers 402 for the current standing invoice; a payment for any of our invoices is accepted. */
+    async x402Standing(paymentHeader, {ip} = {}) {
+      const resourceUrl = publicUrl + '/x402/pay'
+      if (paymentHeader) {
+        let id = null
+        try { id = x402h.decodePaymentSignatureHeader(paymentHeader)?.accepted?.extra?.invoiceId ?? null } catch { /* refused below */ }
+        if (!/^DP-[0-9a-f-]{36}$/.test(String(id ?? ''))) return json({error: 'invalid_payment_signature_header', message: 'accepted.extra.invoiceId must name the invoice this payment is for'}, 400)
+        return api.x402(id, paymentHeader, resourceUrl, {ip})
+      }
+      assertRunning()
+      return api.x402((await standingInvoice()).id, null, resourceUrl, {ip})
+    },
+
+    // ---- x402 Doctor, the independent checker -----------------------------------------------------
+    /**
+     * x402 Doctor's Concordium seller check (POST https://x402-doctor.fizzl.eu/api/v1/concordium/seller) on our
+     * standing x402 resource, asked from this server at most once per doctorTtlMs; the answer is kept as received.
+     */
+    async doctorCheck({refresh = false} = {}) {
+      const target = publicUrl + '/x402/pay'
+      const row = store.one("SELECT v FROM settings WHERE k='doctor_check'")
+      const cached = row ? JSON.parse(row.v) : null
+      if (cached && !refresh && Date.now() - Date.parse(cached.checkedAt) < doctorTtlMs) return {...cached, cached: true}
+      if (refresh && cached && Date.now() - Date.parse(cached.checkedAt) < 60000) return {...cached, cached: true}
+      let answer = null, error = null, http = null
+      try {
+        const r = await doctorFetch(DOCTOR, {method: 'POST', headers: {'content-type': 'application/json', accept: 'application/json'}, body: JSON.stringify({url: target}), signal: AbortSignal.timeout(45000)})
+        http = r.status
+        const text = await r.text()
+        try { answer = JSON.parse(text) } catch { error = 'answer is not JSON: ' + text.slice(0, 120) }
+        if (r.status !== 200 && !error) error = 'HTTP ' + r.status + ': ' + String(answer?.error ?? '').slice(0, 160)
+      } catch (e) { error = String(e?.message ?? e).slice(0, 160) }
+      if (error && cached) return {...cached, cached: true, lastError: error}
+      const value = {checker: 'x402 Doctor (x402-doctor.fizzl.eu, Fizzl)', request: {method: 'POST', url: DOCTOR, body: {url: target}}, http, checkedAt: new Date().toISOString(),
+        verdict: answer?.badge?.verdict ?? null, proof: answer?.proof?.status ?? null, facts: answer?.proof?.facts ?? [], summary: answer?.badge?.summary ?? null, answer, error,
+        reproduce: `curl -s -X POST ${DOCTOR} -H 'content-type: application/json' -d '{"url":"${target}"}'`}
+      saveSetting('doctor_check', value)
+      if (!error) await audit.append('doctor.checked', {target, verdict: value.verdict, proof: value.proof, facts: value.facts})
+      return {...value, cached: false}
+    },
+    async doctorBadge() {
+      const d = await api.doctorCheck().catch(() => null)
+      const ok = d?.verdict === 'verified'
+      const message = !d || d.error && !d.verdict ? 'not checked' : ok ? (d.proof === 'verified' ? 'verified · ZK proof verified' : 'verified') : String(d.verdict ?? 'no badge')
+      const color = ok ? '#2ea043' : d?.verdict === 'partial' ? '#d29922' : d?.verdict ? '#cf222e' : '#6e7781'
+      const label = 'x402 Doctor'
+      const w = t => Math.ceil([...t].reduce((n, c) => n + (/[ilj.,:;|!' ·]/.test(c) ? 3.6 : /[mwMW@%]/.test(c) ? 9.5 : /[A-Z0-9]/.test(c) ? 7.4 : 6.4), 0)) + 12
+      const lw = w(label), mw = w(message), x = s => s.replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]))
+      return `<svg xmlns="http://www.w3.org/2000/svg" width="${lw + mw}" height="20" role="img" aria-label="${label}: ${x(message)}"><title>${label}: ${x(message)}${d?.checkedAt ? ' (checked ' + d.checkedAt + ')' : ''}</title><clipPath id="r"><rect width="${lw + mw}" height="20" rx="3" fill="#fff"/></clipPath><g clip-path="url(#r)"><rect width="${lw}" height="20" fill="#0b1830"/><rect x="${lw}" width="${mw}" height="20" fill="${color}"/></g><g fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="11"><text x="${lw / 2}" y="14" textLength="${lw - 12}" lengthAdjust="spacingAndGlyphs">${label}</text><text x="${lw + mw / 2}" y="14" textLength="${mw - 12}" lengthAdjust="spacingAndGlyphs">${x(message)}</text></g></svg>`
+    },
+
+    // ---- A judge's own wallet: pin an agent card's hash in CIS-8004 -------------------------------
+    /** What the browser wallet will sign: register a test agent, or setAgentURI on one this demo pinned before. */
+    async pinPlan({account} = {}) {
+      const owner = normalizeAccount(account)
+      const cardUrl = judgeCardUrl(owner)
+      const sha256 = await sha256Hex(new TextEncoder().encode(judgeCard(publicUrl, owner)))
+      let owned = []
+      try { owned = ((await (await interopFetch(INDEXER_AGENTS(owner), {signal: AbortSignal.timeout(15000)})).json())?.agents ?? []).filter(a => a.owner_account === owner) } catch { /* the indexer is optional here */ }
+      const mine = owned.find(a => a.agent_uri === cardUrl && a.status === 'Active') ?? null
+      const le = id => { let n = BigInt(id), h = ''; for (let i = 0; i < 8; i++) { h += (n & 0xffn).toString(16).padStart(2, '0'); n >>= 8n } return h }
+      const action = mine ? 'setAgentURI' : 'register'
+      return {account: owner, action, contract: {index: 12802, subindex: 0, name: 'CIS-8004', registry: TESTNET.cis8004.text}, entrypoint: 'CIS-8004.' + action, cardUrl, sha256,
+        tokenId: mine ? Number(mine.token_id) : null,
+        parameters: mine ? {token_id: le(mine.token_id), agent_uri: {Some: [cardUrl]}, metadata_hash: {Some: [[...fromHex(sha256)]]}}
+          : {agent_uri: {Some: [cardUrl]}, metadata_hash: {Some: [[...fromHex(sha256)]]}, external_reference: {None: []}, initial_metadata: []},
+        schema: publicUrl + '/cis8004-schema.b64', energy: 30000,
+        note: mine ? `Re-pins test agent #${mine.token_id}, which this demo created for your account.` : 'Registers a new test agent owned by your account; your other agents are not touched.'}
+    },
+    /** After the wallet sent it: the transaction is the account's, finalized, and the registry now holds the card's hash. */
+    async pinResult({account, tx} = {}) {
+      const owner = normalizeAccount(account)
+      const hash = String(tx ?? '').toLowerCase()
+      if (!/^[0-9a-f]{64}$/.test(hash)) throw new HttpError(400, 'invalid_hash', 'Expected a transaction hash')
+      const s = await chain.status(hash)
+      if (s.status !== 'finalized') return {state: 'waiting', status: s.status ?? 'absent', explorer: txUrl(hash)}
+      if (s.outcome !== 'success' || s.sender !== owner) return {state: 'refused', reason: s.outcome !== 'success' ? 'the transaction was rejected on chain' : 'the transaction was not sent by this account', explorer: txUrl(hash)}
+      const cardUrl = judgeCardUrl(owner)
+      let agent = null
+      try { agent = ((await (await interopFetch(INDEXER_AGENTS(owner), {signal: AbortSignal.timeout(15000)})).json())?.agents ?? []).filter(a => a.owner_account === owner && a.agent_uri === cardUrl).sort((x, y) => (y.last_event_block ?? 0) - (x.last_event_block ?? 0))[0] ?? null } catch { /* retried by the page */ }
+      if (!agent) return {state: 'indexing', explorer: txUrl(hash), note: 'Finalized; waiting for the registry indexer to list the agent.'}
+      const check = await checkCard({agentId: Number(agent.token_id), network: 'testnet', url: cardUrl}, {fetch: interopFetch})
+      const row = store.one("SELECT seq FROM audit WHERE type='wallet.pinned' AND json_extract(data, '$.tx')=?", hash)
+      const entry = row ? {seq: Number(row.seq)} : await audit.append('wallet.pinned', {tx: hash, account: owner, agentId: Number(agent.token_id), cardSha256: check.card.sha256, verdict: check.verdict})
+      return {state: 'pinned', tx: hash, explorer: txUrl(hash), agentId: Number(agent.token_id), badge: check.agent?.badge ?? null, cardUrl, verdict: check.verdict, checks: check.checks, audit: entry.seq,
+        cli: `npx github:Xx1132/dallopay-concordium-agent card ${Number(agent.token_id)}`}
+    },
+
     // ---- Live health -----------------------------------------------------------------------------
     /** Three live checks for the header strip: the agent's badge, the Concordium node, the cross-chain relay path. */
     async liveHealth() {
@@ -943,6 +1048,13 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
     if (path === '/api/interop/runs') return json(api.interopRuns())
     if (path === '/api/guard/check' && method === 'POST') return json(await api.guardCheck(await body(request), {ip}))
     if (path === '/api/guard/card' && method === 'GET') return json(await api.guardCard({agent: url.searchParams.get('agent'), network: url.searchParams.get('network') ?? 'testnet'}, {ip}))
+    if (path === '/x402/pay' && method === 'GET') return api.x402Standing(request.headers.get('PAYMENT-SIGNATURE'), {ip})
+    if (path === '/.well-known/concordium-proof.json') return new Response(JSON.stringify(SELLER_PROOF), {headers: {'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': 'public, max-age=300'}})
+    if (path === '/api/x402-doctor' && method === 'GET') return json(await api.doctorCheck({refresh: url.searchParams.get('refresh') === '1'}), 200, {'cache-control': 'no-store'})
+    if (path === '/badge/x402-doctor.svg') return new Response(await api.doctorBadge(), {headers: {'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'no-cache, max-age=0', 'access-control-allow-origin': '*'}})
+    if (path === '/api/wallet/pin-plan' && method === 'GET') return json(await api.pinPlan({account: url.searchParams.get('account')}))
+    if (path === '/api/wallet/pin-result' && method === 'GET') return json(await api.pinResult({account: url.searchParams.get('account'), tx: url.searchParams.get('tx')}))
+    if ((m = path.match(/^\/agents\/judge\/([1-9A-HJ-NP-Za-km-z]{50})\/agent-card\.json$/))) return new Response(judgeCard(publicUrl, normalizeAccount(m[1])), {headers: {'content-type': 'application/json', 'access-control-allow-origin': '*'}})
     if (path === '/openapi.json' && method === 'GET') return json(openapi(publicUrl), 200, {'cache-control': 'public, max-age=300'})
     if (path === '/api/kill-switch' && method === 'GET') return json(await api.killSwitch({gates: url.searchParams.get('gates') !== '0'}))
     if (path === '/api/kill-switch/run' && method === 'POST') return json(await api.runKillSwitch({ip}))

@@ -111,6 +111,21 @@ await check('openapi_served', async () => {
   if (doc.openapi !== '3.1.0' || Object.keys(doc.paths).length < 40) throw Error('unexpected OpenAPI document')
   return {paths: Object.keys(doc.paths).length}
 })
+// x402 Doctor's Concordium seller check of the standing resource (asked by the Worker at most every 30 minutes).
+await check('x402_doctor_verified', async () => {
+  const d = await (await get('/api/x402-doctor')).json()
+  if (d.verdict !== 'verified') throw Error('x402 Doctor says ' + d.verdict + (d.error ? ' (' + d.error + ')' : ''))
+  return {verdict: d.verdict, proof: d.proof, facts: d.facts, checkedAt: d.checkedAt}
+})
+await check('standing_x402_resource', async () => {
+  const r = await fetch(base + '/x402/pay')
+  const header = r.headers.get('payment-required')
+  const required = header ? JSON.parse(Buffer.from(header, 'base64').toString('utf8')) : null
+  if (r.status !== 402 || required?.resource?.url !== base + '/x402/pay' || !required?.extensions?.bazaar) throw Error('HTTP ' + r.status + ', resource ' + required?.resource?.url)
+  const proof = await (await get('/.well-known/concordium-proof.json')).json()
+  if (proof.type !== 'concordium-x402-seller-proof' || proof.payTo !== required.accepts[0].payTo) throw Error('seller proof does not match the payTo')
+  return {payTo: required.accepts[0].payTo, amount: required.accepts[0].amount, sellerProof: proof.proves}
+})
 await check('settlements_listed', async () => (await (await get('/api/settlements')).json()).length)
 for (const r of results) console.log(`${r.pass ? 'PASS' : 'FAIL'} ${r.id} ${JSON.stringify(r.detail)}`)
 process.exit(results.every(r => r.pass) ? 0 : 1)

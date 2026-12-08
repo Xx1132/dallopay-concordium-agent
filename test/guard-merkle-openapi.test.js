@@ -261,7 +261,7 @@ test('inclusion proof API: a paid invoice’s receipt entry is proven against th
 test('OpenAPI: /openapi.json is served, and every path it lists is routed by the app', async () => {
   const world = stubWorld()
   const up = {evm: {call: async () => '0x2a'}, solana: {call: async () => 777}, aa: {rpc: async () => [AA.entryPoint]}}
-  const t = testApp({extra: {attestationSeed: SEED, interopFetch: world.fetch, healthTtlMs: 0, ...up}})
+  const t = testApp({extra: {attestationSeed: SEED, interopFetch: world.fetch, healthTtlMs: 0, doctorFetch: async () => new Response('{"badge":{"verdict":"verified"},"proof":null}'), ...up}})
   const res = await t.call('/openapi.json')
   assert.equal(res.status, 200)
   assert.match(res.headers.get('content-type'), /application\/json/)
@@ -269,8 +269,8 @@ test('OpenAPI: /openapi.json is served, and every path it lists is routed by the
   assert.deepEqual(doc, JSON.parse(JSON.stringify(openapi('https://agent.test'))))
   assert.equal(doc.openapi, '3.1.0')
   assert.equal(doc.servers[0].url, 'https://agent.test')
-  const sample = {id: 'DP-00000000-0000-0000-0000-000000000000', tx: 'ab'.repeat(32), tokenId: 'TUSD', badge: DALLOPAY.badge, session: 'ab'.repeat(16), settlement: 'DS-00000000-0000-0000-0000-000000000000'}
-  const query = {'/api/cis8': '?chain=base&key=04ab', '/api/guard/card': '?agent=7', '/api/audit/merkle-proof': '?id=1'}
+  const sample = {id: 'DP-00000000-0000-0000-0000-000000000000', tx: 'ab'.repeat(32), tokenId: 'TUSD', badge: DALLOPAY.badge, session: 'ab'.repeat(16), settlement: 'DS-00000000-0000-0000-0000-000000000000', account: addr(77)}
+  const query = {'/api/cis8': '?chain=base&key=04ab', '/api/guard/card': '?agent=7', '/api/audit/merkle-proof': '?id=1', '/api/wallet/pin-plan': '?account=' + addr(77), '/api/wallet/pin-result': '?account=' + addr(77) + '&tx=' + 'ab'.repeat(32)}
   let operations = 0
   for (const [path, methods] of Object.entries(doc.paths)) {
     for (const [method, operation] of Object.entries(methods)) {
@@ -287,6 +287,6 @@ test('OpenAPI: /openapi.json is served, and every path it lists is routed by the
   const { PAYMENT_ERRORS } = await import('../src/proof.js')
   assert.deepEqual([...doc.components.schemas.PaymentError.enum].sort(), Object.keys(PAYMENT_ERRORS).sort())
   // Public routes of the app that a reader would look for are in the document.
-  for (const path of ['/api/invoices', '/x402/invoices/{id}', '/api/guard/check', '/api/audit/merkle-proof', '/api/audit/export', '/api/health', '/api/settlements', '/api/demo/replay', '/openapi.json']) assert.ok(doc.paths[path], path)
+  for (const path of ['/x402/pay', '/.well-known/concordium-proof.json', '/api/x402-doctor', '/api/wallet/pin-plan', '/api/invoices', '/x402/invoices/{id}', '/api/guard/check', '/api/audit/merkle-proof', '/api/audit/export', '/api/health', '/api/settlements', '/api/demo/replay', '/openapi.json']) assert.ok(doc.paths[path], path)
   t.close()
 })

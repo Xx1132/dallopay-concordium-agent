@@ -7,7 +7,7 @@ networks (Concordium testnet, Base Sepolia, Solana devnet) with test tokens.
 
 - Live demo: https://dallopay-concordium-agent.nanna5934.workers.dev
 - Pitch deck (6 slides): https://dallopay-concordium-agent.nanna5934.workers.dev/deck · PDF: https://github.com/Xx1132/dallopay-concordium-agent/blob/main/docs/pitch-deck.pdf
-- Demo video (90 s, recorded from the current live demo: health strip, one-click settlement, Base and Solana explorers, three attacks refused with HTTP 402, the badge kill switch, the audit evidence export and its verifier): https://github.com/Xx1132/dallopay-concordium-agent/blob/main/docs/demo-video.mp4
+- Demo video (90 s, recorded from the current live demo: health strip, one-click settlement, Base and Solana explorers, three attacks refused with HTTP 402, the badge kill switch, x402-guard on a production service with a Concordium mainnet badge, a Merkle inclusion proof checked in the browser and in a terminal): https://github.com/Xx1132/dallopay-concordium-agent/blob/main/docs/demo-video.mp4
 - The kill-switch flip recorded as it happened (90 s, the build before this one): https://github.com/Xx1132/dallopay-concordium-agent/blob/main/docs/demo-video-v2.mp4
 - First demo video (2 min 15 s, before the redesign and the cross-chain work): https://drive.google.com/file/d/1mVFY4ErosTGPyKLGWXy7Q4Xz9osXz4gf/view?usp=sharing
 - Replay attack demo, as JSON: `curl -s -X POST https://dallopay-concordium-agent.nanna5934.workers.dev/api/demo/replay`
@@ -19,6 +19,8 @@ networks (Concordium testnet, Base Sepolia, Solana devnet) with test tokens.
 - x402-guard, the open-source CLI / SDK / GitHub Action: https://github.com/Xx1132/dallopay-concordium-agent/blob/main/packages/guard/README.md · one line: `npx github:Xx1132/dallopay-concordium-agent check <url>`
 - Merkle inclusion proof of a receipt: https://dallopay-concordium-agent.nanna5934.workers.dev/api/audit/merkle-proof?id=DP-df8f0cc2-e6f1-4bc3-be8c-e105bcad3663
 - Production interop record (x402 Doctor, Concordium mainnet agent #5120): https://github.com/Xx1132/dallopay-concordium-agent/blob/main/docs/proof/x402-doctor-interop.json
+- x402 Doctor's live verdict on DalloPay (badge verified, seller ZK proof verified): https://dallopay-concordium-agent.nanna5934.workers.dev/api/x402-doctor · reproduce: `curl -s -X POST https://x402-doctor.fizzl.eu/api/v1/concordium/seller -H 'content-type: application/json' -d '{"url":"https://dallopay-concordium-agent.nanna5934.workers.dev/x402/pay"}'`
+- Own-wallet flows (pay over x402, pin a card hash in CIS-8004), run on testnet: https://github.com/Xx1132/dallopay-concordium-agent/blob/main/docs/proof/wallet-flows.json
 - Kill-switch state and evidence, live: https://dallopay-concordium-agent.nanna5934.workers.dev/api/kill-switch
 - Code: https://github.com/Xx1132/dallopay-concordium-agent
 - Remote MCP (Streamable HTTP, POST, 14 tools): https://dallopay-concordium-agent.nanna5934.workers.dev/mcp
@@ -179,7 +181,37 @@ defended today. `/openapi.json` describes the public API (OpenAPI 3.1, 43 paths;
 path is routed). The README was rewritten around the one-line CLI, the architecture, the threat model
 and a plain testnet / mainnet table.
 
+### 2.13 x402 Doctor: verified, including the seller's zero-knowledge proof
+
+x402 Doctor's Concordium seller check (`POST https://x402-doctor.fizzl.eu/api/v1/concordium/seller`) on our
+standing x402 resource `/x402/pay` answers `badge.verdict: "verified"` (agent #1776, every payTo
+`verified-wallet`) and `proof.status: "verified"` with the facts adult, id-document-valid and
+outside-embargo. The proof is a Web3 ID presentation served at `/.well-known/concordium-proof.json`, made
+from the payTo account's own credential for the challenge
+`sha256("concordium-x402-seller-proof:v1|testnet|<origin>|<payTo>")`, verified by Concordium's verifier and
+revealing no attribute; the identity is a Concordium Test IDP identity. Every 402 now carries a Bazaar
+discovery extension and the OpenAPI document has `info.x-guidance`, so x402 Doctor's quick check reports
+0 failures and one warning (only test networks are offered). The Worker asks x402 Doctor at most every 30
+minutes and shows the verdict in the page header and as an SVG badge in the README.
+
+### 2.14 Your own Concordium wallet, one click
+
+Next to the main button, **Connect Concordium Wallet** (Concordium Wallet for Web) lets a judge sign from
+their own testnet account. **Pay 0.1 test CCD over x402**: the wallet sends a transfer with the invoice id
+as memo; the transaction hash is presented at the same x402 URL as `PAYMENT-SIGNATURE` and checked on chain
+before the 200. **Pin a card hash in CIS-8004**: the wallet calls `register` (or `setAgentURI` on the test
+agent it pinned before) with the URL and SHA-256 of a card the agent serves for that account; x402-guard
+then compares the bytes with the hash on chain. The page never sees a key. The server demo still needs no
+wallet. Both flows were run on testnet from a second account of ours as a stand-in.
+
 ## 3. Transactions
+
+x402 Doctor and own-wallet flows (December 8, 2026):
+
+- Own-wallet payment over x402 (0.1 CCD, transfer with memo, then presented by hash; HTTP 200, 8 of 8 checks): https://ccdexplorer.io/testnet/transaction/7a117a85bc427bb7e2a23b2eb23b68f58cb489a400e9433df0d47f830e841430
+- CIS-8004 `register` of test agent #2026 with the served card's SHA-256: https://ccdexplorer.io/testnet/transaction/d7e3125bbfe75524dc7f394e29227708d96d4523a11844b4f1eef690d9a94bf1
+- `setAgentURI` on the same agent (re-pin): https://ccdexplorer.io/testnet/transaction/080546c273cf3504222a7eabc0ab6357933a0ebf41e261ba632446907f76b314
+- x402 Doctor's seller check answer, and the seller proof file: https://github.com/Xx1132/dallopay-concordium-agent/blob/main/docs/proof/x402-doctor-interop.json · https://github.com/Xx1132/dallopay-concordium-agent/blob/main/docs/proof/concordium-seller-proof.json
 
 Anti-replay paywall and audit evidence (December 8, 2026, the run in the demo video):
 
@@ -248,7 +280,7 @@ payments.
 
 ## 4. Tests and verification
 
-- `npm test`: 85 tests, 85 pass (offline; real Ed25519 and ML-DSA-65 signatures and the official
+- `npm test`: 92 tests, 92 pass (offline; real Ed25519 and ML-DSA-65 signatures and the official
   `@x402/concordium` facilitator rules; only the networks are replaced). They include an attack bench
   (tampered amount, swapped recipient, forged signature, self-payment, underpayment, PLT paid in CCD,
   foreign sponsor, expired invoice, raced double payment, reused signature; each asserts that nothing
@@ -264,11 +296,12 @@ payments.
   mismatch; the ledger across a restart; the replay demo; the evidence bundle accepted by the outside
   verifier and rejected after an edited entry, a removed entry, a forged manifest, a swapped anchor and
   changed bytes on chain; the three health lights failing independently.
-- CI runs the tests on every push and a GET-only check of the deployed agent every 6 hours: 18 checks
+- CI runs the tests on every push and a GET-only check of the deployed agent every 6 hours: 20 checks
   (card hash vs on-chain anchor, official badge-check, audit chain, x402 and MCP endpoints, the on-chain
   PQ key anchor, the latest anchor's ML-DSA-65 signature, the interop record, settlements, the three health lights, the evidence bundle checked by the outside
   verifier, the replay ledger, the one-byte card check read from the registry, a Merkle inclusion proof
-  of the latest receipt, the OpenAPI document). A third CI job runs this repository's own GitHub Action:
+  of the latest receipt, the OpenAPI document, x402 Doctor's verdict, the standing x402 resource with its
+  Bazaar declaration and seller proof). A third CI job runs this repository's own GitHub Action:
   the card check and x402-guard on a fresh live invoice.
 - `scripts/verify.mjs` against the deployed agent: every check passes, including the Base Sepolia
   `Settlement` event and the Solana devnet transfer read from public nodes.
@@ -315,7 +348,9 @@ Concordium transaction. Every invoice, refusal, payment, proof and settlement is
 hash-chained audit log (EU AI Act Article 12) whose head and Merkle root are anchored with
 RegisterData; anchors and receipts are signed with ML-DSA-65 (post-quantum, FIPS 204) and Ed25519, and
 one click exports the whole trail as a signed evidence bundle that an outside script verifies. The
-paywall is replay-proof: a payment that already settled an invoice, a wrong recipient or an amount that
+independent x402 checker x402 Doctor answers "verified" for our seller, including a zero-knowledge proof
+about the person behind the payTo account, and a judge can pay or pin a card hash with their own
+Concordium wallet in one click. The paywall is replay-proof: a payment that already settled an invoice, a wrong recipient or an amount that
 is off by one unit is answered with HTTP 402 and its own error code before anything is sponsored. The
 badge is also the kill switch: when a seller's owner revokes its CIS-8004 badge on chain, the agent
 refuses that seller's invoices, x402 payments and Base and Solana settlement from the next call on (shown

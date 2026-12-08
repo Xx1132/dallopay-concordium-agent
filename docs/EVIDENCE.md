@@ -31,6 +31,32 @@ Every row is a command or a link, not a claim.
 | Any x402 seller, including a production one on Concordium mainnet | `npx github:Xx1132/dallopay-concordium-agent check <url>`; recorded run against x402 Doctor (#5120): [docs/proof/x402-doctor-interop.json](proof/x402-doctor-interop.json) |
 | The served agent card is, byte for byte, the one anchored on chain | `npx github:Xx1132/dallopay-concordium-agent card 1776`; CI job `guard` on every push and every 6 hours |
 
+## x402 Doctor verdict and own-wallet flows (December 8, 2026)
+
+| Step | Transaction / record |
+| --- | --- |
+| x402 Doctor's Concordium seller check of `/x402/pay`: badge `verified` (every payTo `verified-wallet`), seller proof `verified` (adult, id-document-valid, outside-embargo) | [proof/x402-doctor-interop.json](proof/x402-doctor-interop.json) · live: [`/api/x402-doctor`](https://dallopay-concordium-agent.nanna5934.workers.dev/api/x402-doctor) |
+| The seller proof (Web3 ID presentation from account A's own credential, Concordium Test IDP identity, no attribute revealed) | [proof/concordium-seller-proof.json](proof/concordium-seller-proof.json) |
+| Own-wallet payment over x402: 0.1 CCD transfer with memo, presented by hash at the x402 URL, HTTP 200 | [`7a117a85…841430`](https://ccdexplorer.io/testnet/transaction/7a117a85bc427bb7e2a23b2eb23b68f58cb489a400e9433df0d47f830e841430) |
+| CIS-8004 `register` of test agent #2026 with the SHA-256 of the card served for that account; x402-guard PASS | [`d7e3125b…a94bf1`](https://ccdexplorer.io/testnet/transaction/d7e3125bbfe75524dc7f394e29227708d96d4523a11844b4f1eef690d9a94bf1) |
+| `setAgentURI` on the same agent; x402-guard PASS | [`080546c2…76b314`](https://ccdexplorer.io/testnet/transaction/080546c273cf3504222a7eabc0ab6357933a0ebf41e261ba632446907f76b314) |
+
+The own-wallet flows were signed by our account B (`4BMJ…kpq7F`) standing in for a judge's wallet: the same
+transactions the page asks Concordium Wallet for Web to sign, then the same live API calls
+([proof/wallet-flows.json](proof/wallet-flows.json)).
+
+## x402-guard, Merkle inclusion proof and production interop (December 8, 2026)
+
+| Step | Transaction / record |
+| --- | --- |
+| Inclusion proof of the receipt of invoice `DP-df8f0cc2-e6f1-4bc3-be8c-e105bcad3663` (the payment in the demo video): audit entry #325, leaf 324 of 325, nine sibling hashes | [proof/merkle-inclusion-proof.json](proof/merkle-inclusion-proof.json) · `node scripts/verify-proof.mjs docs/proof/merkle-inclusion-proof.json` |
+| The anchor whose RegisterData bytes carry that Merkle root | [`16e8e482…60154e`](https://ccdexplorer.io/testnet/transaction/16e8e482a2e0a7cbd79bce8357733fad186ac9700b84b43f8b3511be2f60154e) |
+| x402-guard on x402 Doctor (production; agent #5120 in the Concordium mainnet registry `<10082,0>`): PASS. Card bytes `5c5ea65f…60dab` equal the on-chain hash; Base payTo `0x6B0F…5F25` is the address of the key its badge binds in CIS-8 `<10081,0>` | [proof/x402-doctor-interop.json](proof/x402-doctor-interop.json) |
+| x402 Doctor's own free checks of a live DalloPay invoice: payee check pass, badge valid, quick check 0 failures and 3 warnings | same file |
+| The repository's own GitHub Action on the live agent (card bytes = on-chain hash for #1776; x402-guard on a fresh invoice), all three CI jobs green | [run 48047649316](https://github.com/Xx1132/dallopay-concordium-agent/actions/runs/48047649316) |
+
+Nothing in this section was paid, and no mainnet transaction was sent: the mainnet registry was only read.
+
 ## Transactions (December 7, 2026 UTC)
 
 Accounts. A, B and C come from one testnet-only identity issued by the Test IDP; D comes from a second, separate one (its own seed phrase and identity object), so the buyer and the seller of the live demo do not share an identity:

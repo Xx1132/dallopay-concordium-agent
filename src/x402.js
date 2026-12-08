@@ -29,11 +29,37 @@ export function requirementsFor(invoice, feePayer) {
   }
 }
 
-export function paymentRequired(invoice, feePayer, resourceUrl, error = 'PAYMENT-SIGNATURE header is required') {
+export function paymentRequired(invoice, feePayer, resourceUrl, error = 'PAYMENT-SIGNATURE header is required', {routeTemplate = '/x402/invoices/:id'} = {}) {
   return {
     x402Version: X402_VERSION, error,
     resource: {url: resourceUrl, description: invoice.description || `DalloPay invoice ${invoice.id}`, mimeType: 'application/json'},
-    accepts: [requirementsFor(invoice, feePayer)]
+    accepts: [requirementsFor(invoice, feePayer)],
+    extensions: {bazaar: bazaarFor(invoice, routeTemplate)}
+  }
+}
+
+/**
+ * x402 Bazaar discovery declaration (the shape declareDiscoveryExtension() of @x402/extensions/bazaar builds for a
+ * GET route): how to call the resource and what a paid answer looks like, with a JSON Schema for both.
+ */
+export function bazaarFor(invoice, routeTemplate = '/x402/invoices/:id') {
+  const withId = routeTemplate.includes(':id')
+  const example = {status: 'PAID', receipt: {id: invoice.id, asset: invoice.asset, amount: invoice.amount, payTo: invoice.payTo, txHash: '0'.repeat(64), payerFeeMicroCcd: '0'}}
+  return {
+    ...(withId ? {routeTemplate} : {}),
+    info: {input: {type: 'http', method: 'GET', ...(withId ? {pathParams: {id: invoice.id}} : {})}, output: {type: 'json', example}},
+    schema: {
+      $schema: 'https://json-schema.org/draft/2020-12/schema', type: 'object',
+      properties: {
+        input: {type: 'object', properties: {type: {type: 'string', const: 'http'}, method: {type: 'string', enum: ['GET', 'HEAD', 'DELETE']},
+          ...(withId ? {pathParams: {type: 'object', properties: {id: {type: 'string', pattern: '^DP-[0-9a-f-]{36}$'}}, required: ['id']}} : {})},
+          required: ['type', 'method'], additionalProperties: false},
+        output: {type: 'object', properties: {type: {type: 'string'}, example: {type: 'object', properties: {status: {type: 'string', enum: ['PAID']},
+          receipt: {type: 'object', properties: {id: {type: 'string'}, asset: {type: 'string'}, amount: {type: 'string'}, payTo: {type: 'string'}, txHash: {type: 'string'}, payerFeeMicroCcd: {type: 'string'}}, required: ['id', 'amount', 'payTo', 'txHash']}},
+          required: ['status', 'receipt']}}, required: ['type']}
+      },
+      required: ['input']
+    }
   }
 }
 

@@ -3,7 +3,7 @@
 // both directions; nothing was paid. Served inside /api/interop/runs as `production`.
 export const PRODUCTION_INTEROP = {
  "recorded": true,
- "at": "2026-12-08T11:04:57.859Z",
+ "at": "2026-12-08T11:34:35.821Z",
  "readOnly": "Checks only, in both directions. Nothing was signed or paid, and no mainnet transaction was sent.",
  "services": [
   {
@@ -24,7 +24,7 @@ export const PRODUCTION_INTEROP = {
     "tool": "x402-guard 0.2.0",
     "verdict": "PASS",
     "code": null,
-    "checkedAt": "2026-12-08T11:04:51.460Z",
+    "checkedAt": "2026-12-08T11:34:30.799Z",
     "checks": [
      {
       "id": "http_402",
@@ -64,7 +64,7 @@ export const PRODUCTION_INTEROP = {
      {
       "id": "payto_vouched",
       "pass": true,
-      "detail": "eip155:8453 → 0x6B0F4651eD42893ab58139938175E4a69f175F25 (CIS-8 key <10081.0> for eip155:8453)"
+      "detail": "eip155:8453 → 0x6B0F4651eD42893ab58139938175E4a69f175F25 (CIS-8 key <10081,0> for eip155:8453)"
      },
      {
       "id": "payto_no_mismatch",
@@ -84,7 +84,7 @@ export const PRODUCTION_INTEROP = {
       "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
       "amount": "1000",
       "payTo": "0x6B0F4651eD42893ab58139938175E4a69f175F25",
-      "by": "CIS-8 key <10081.0> for eip155:8453"
+      "by": "CIS-8 key <10081,0> for eip155:8453"
      }
     ],
     "optionsRead": 13,
@@ -102,62 +102,27 @@ export const PRODUCTION_INTEROP = {
    "paid": false,
    "whyNotPaid": "x402 Doctor sells on mainnet networks (USDC on Base and others) and offers no Concordium testnet option; DalloPay’s buyer agent holds test funds only. The identity checks are what this record is about.",
    "theirChecksOfDalloPay": {
-    "target": "https://dallopay-concordium-agent.nanna5934.workers.dev/x402/invoices/DP-46223ee2-29c9-4e1e-ac73-5b9b9ecea7c3",
+    "target": "https://dallopay-concordium-agent.nanna5934.workers.dev/x402/pay",
     "badge": "JyP9YR7FtcBfA9LCHLQHU",
-    "via": "https://x402-doctor.fizzl.eu/mcp (free tools)",
+    "via": "https://x402-doctor.fizzl.eu/api/v1/concordium/seller and https://x402-doctor.fizzl.eu/mcp (free tools)",
     "results": [
      {
-      "tool": "x402_quick_check",
+      "tool": "POST /api/v1/concordium/seller",
       "arguments": {
-       "url": "https://dallopay-concordium-agent.nanna5934.workers.dev/x402/invoices/DP-46223ee2-29c9-4e1e-ac73-5b9b9ecea7c3"
+       "url": "https://dallopay-concordium-agent.nanna5934.workers.dev/x402/pay"
       },
-      "isError": false,
+      "http": 200,
       "result": {
-       "url": "https://dallopay-concordium-agent.nanna5934.workers.dev/x402/invoices/DP-46223ee2-29c9-4e1e-ac73-5b9b9ecea7c3",
-       "overall": "warn",
-       "failures": 0,
-       "warnings": 3,
-       "top_problems": [
-        "warn: Only test networks are offered (Concordium Testnet): agents paying with real USDC have no option here.",
-        "warn: No Bazaar discovery extension; agents cannot find this resource through the x402 Bazaar.",
-        "warn: Missing info.x-guidance, the field agents read to judge whether your service fits their task."
-       ],
-       "next": "x402_diagnose ($0.01) returns every check with a hint; x402_fix ($0.05) returns the code changes for your stack."
-      }
-     },
-     {
-      "tool": "x402_payee_check",
-      "arguments": {
-       "url": "https://dallopay-concordium-agent.nanna5934.workers.dev/x402/invoices/DP-46223ee2-29c9-4e1e-ac73-5b9b9ecea7c3"
-      },
-      "isError": false,
-      "result": {
-       "url": "https://dallopay-concordium-agent.nanna5934.workers.dev/x402/invoices/DP-46223ee2-29c9-4e1e-ac73-5b9b9ecea7c3",
-       "status": "pass",
-       "summary": "Verified by Concordium: every payTo is the wallet of this active, identity-backed agent: badge JyP9YR7FtcBfA9LCHLQHU (agent #1776 in the Concordium Agent Registry on testnet, owner 3adrt6…xxPe, agent wallet 3adrt6…xxPe). Concordium Testnet 3adrt6…xxPe: verified-wallet.",
-       "payees": [
-        {
-         "network": "ccd:4221332d34e1694168c2a0c0b3fd0f27",
-         "payTo": "3adrt6QKPAHWjBE3f4GJMLmnUDyjssh5HtsXDde8Vy5Wi5xxPe",
-         "outcome": "verified-wallet"
-        }
-       ],
-       "concordium": {
-        "status": "pass",
+       "url": "https://dallopay-concordium-agent.nanna5934.workers.dev/x402/pay",
+       "badge": {
+        "verdict": "verified",
         "summary": "Verified by Concordium: every payTo is the wallet of this active, identity-backed agent: badge JyP9YR7FtcBfA9LCHLQHU (agent #1776 in the Concordium Agent Registry on testnet, owner 3adrt6…xxPe, agent wallet 3adrt6…xxPe). Concordium Testnet 3adrt6…xxPe: verified-wallet.",
         "agent": {
          "network": "testnet",
-         "chain": "ccd:4221332d34e1694168c2a0c0b3fd0f27",
-         "registry": "12802,0",
-         "tokenAddress": "JyP9YR7FtcBfA9LCHLQHU",
          "tokenId": "1776",
+         "tokenAddress": "JyP9YR7FtcBfA9LCHLQHU",
          "owner": "3adrt6QKPAHWjBE3f4GJMLmnUDyjssh5HtsXDde8Vy5Wi5xxPe",
-         "agentWallet": "3adrt6QKPAHWjBE3f4GJMLmnUDyjssh5HtsXDde8Vy5Wi5xxPe",
-         "status": "Active",
-         "agentUri": "https://dallopay-concordium-agent.nanna5934.workers.dev/.well-known/agent-card.json",
-         "card": "match",
-         "externalKey": null,
-         "ownerAgents": 2
+         "agentWallet": "3adrt6QKPAHWjBE3f4GJMLmnUDyjssh5HtsXDde8Vy5Wi5xxPe"
         },
         "payees": [
          {
@@ -166,41 +131,34 @@ export const PRODUCTION_INTEROP = {
           "outcome": "verified-wallet"
          }
         ]
+       },
+       "proof": {
+        "status": "verified",
+        "facts": [
+         "adult",
+         "id-document-valid",
+         "outside-embargo"
+        ],
+        "network": "testnet",
+        "summary": "Proven with Concordium (zero-knowledge): the person behind payTo 3adrt6…xxPe on Concordium testnet is an adult (18 or older), holds a valid identity document, not a national or resident of Cuba, Iran or North Korea (countries under a comprehensive US embargo). The proof is tied to this site and payTo, verified by Concordium's verifier and made with the payTo account's own credential (identity provider 0); nothing else about the person is revealed."
        }
       }
      },
      {
-      "tool": "concordium_badge_check",
+      "tool": "x402_quick_check",
       "arguments": {
-       "badge": "JyP9YR7FtcBfA9LCHLQHU"
+       "url": "https://dallopay-concordium-agent.nanna5934.workers.dev/x402/pay"
       },
       "isError": false,
       "result": {
-       "badge": "JyP9YR7FtcBfA9LCHLQHU",
-       "valid": true,
-       "issues": [],
-       "network": "testnet",
-       "chain": "ccd:4221332d34e1694168c2a0c0b3fd0f27",
-       "registry": "12802,0",
-       "tokenAddress": "JyP9YR7FtcBfA9LCHLQHU",
-       "tokenId": "1776",
-       "owner": "3adrt6QKPAHWjBE3f4GJMLmnUDyjssh5HtsXDde8Vy5Wi5xxPe",
-       "agentWallet": "3adrt6QKPAHWjBE3f4GJMLmnUDyjssh5HtsXDde8Vy5Wi5xxPe",
-       "status": "Active",
-       "agentUri": "https://dallopay-concordium-agent.nanna5934.workers.dev/.well-known/agent-card.json",
-       "card": "match",
-       "owner_agents": 2,
-       "card_origins": [
-        "https://dallopay-concordium-agent.nanna5934.workers.dev"
+       "url": "https://dallopay-concordium-agent.nanna5934.workers.dev/x402/pay",
+       "overall": "warn",
+       "failures": 0,
+       "warnings": 1,
+       "top_problems": [
+        "warn: Only test networks are offered (Concordium Testnet): agents paying with real USDC have no option here."
        ],
-       "registry_module": {
-        "status": "pinned",
-        "cis8004_module_ref": "0e57473715d1c2a364fa626b8783688db32b7fac9d0e2fc97043da91e1a7d3eb",
-        "cis8_module_ref": "3236c12fade1b559935906df2e0e43a372234eac5d40599d6e6cb12cdd6b9afd"
-       },
-       "exam": null,
-       "spending_rules": null,
-       "external_key": null
+       "next": "x402_diagnose ($0.01) returns every check with a hint; x402_fix ($0.05) returns the code changes for your stack."
       }
      }
     ]

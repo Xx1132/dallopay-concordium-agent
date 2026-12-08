@@ -13,7 +13,7 @@
     "test": "node --test",
     "demo": "node src/demo.js",
     "start": "node src/server.js",
-    "build:web": "esbuild web/zk-wallet.js --bundle --format=esm --platform=browser --minify --outfile=public/static/zk-wallet.js --define:global=globalThis",
+    "build:web": "esbuild web/zk-wallet.js --bundle --format=esm --platform=browser --minify --outfile=public/static/zk-wallet.js --define:global=globalThis && node -e \"require('fs').copyFileSync('web/cis8004-schema.b64','public/static/cis8004-schema.b64')\"",
     "deploy": "npm run build:web && wrangler deploy",
     "cis8:register": "node scripts/cis8-register.mjs",
     "zk:holder": "node scripts/zk-holder.mjs",

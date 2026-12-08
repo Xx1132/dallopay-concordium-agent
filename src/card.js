@@ -101,6 +101,19 @@ export const buyerCard2 = publicUrl => JSON.stringify({...buyerCardObject(public
  * Card of the kill-switch canary: a test seller registered only so its owner can revoke it on chain and
  * show what stops. It names no agent id, so the same bytes serve a re-armed canary.
  */
+/**
+ * The agent card a judge's own wallet pins in CIS-8004 from the live demo: one card per account, always the same
+ * bytes, so the SHA-256 the wallet registers stays equal to what this URL serves. It claims nothing for DalloPay.
+ */
+export const judgeCard = (publicUrl, account) => JSON.stringify({
+  name: 'Test agent pinned from the DalloPay live demo',
+  description: 'A test agent card registered by the owner of ' + account + ' with their own Concordium wallet, to see CIS-8004 hash pinning work. Not a DalloPay agent; it sells nothing.',
+  url: publicUrl + '/agents/judge/' + account + '/agent-card.json',
+  owner: account,
+  network: 'Concordium testnet',
+  createdWith: publicUrl
+}, null, 2)
+
 export const canaryCard = publicUrl => JSON.stringify({
   name: 'DalloPay Kill-Switch Canary (test seller)',
   version: '1.0.0',

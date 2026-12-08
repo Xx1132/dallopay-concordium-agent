@@ -1,0 +1,132 @@
+{
+  "type": "dallopay.merkle-inclusion-proof.v1",
+  "id": "DP-df8f0cc2-e6f1-4bc3-be8c-e105bcad3663",
+  "anchored": true,
+  "entry": {
+    "seq": 325,
+    "ts": "2026-12-08T10:41:25.936Z",
+    "type": "payment.settled",
+    "data": {
+      "agent": {
+        "agentId": 1776,
+        "badge": "JyP9YR7FtcBfA9LCHLQHU"
+      },
+      "amount": "250000",
+      "asset": "EUDemo",
+      "block": "f19fcbc0a8b21b59d24dcedc20b70ae9f043d4be3b5eebabea3f953b2b9d777a",
+      "invoice": "DP-df8f0cc2-e6f1-4bc3-be8c-e105bcad3663",
+      "payTo": "3adrt6QKPAHWjBE3f4GJMLmnUDyjssh5HtsXDde8Vy5Wi5xxPe",
+      "payer": "36FGWWTNPzYMUPpvXpNCPaSU3NBqkvFUcdSe5P4ZvQC34tfesz",
+      "payerFeeMicroCcd": "0",
+      "sponsor": "4pFcKv9JaHz4Jp3r8gmBWoYSjTWqwta67AgvYvsQfb4DGgg4vF",
+      "sponsorFeeMicroCcd": "8305533",
+      "tx": "f1c8e62ae7d2bcfd363c5cf09ab3a2fca4451a5279a1e7f113be4bfaf5d7f742"
+    },
+    "prev": "ea1dd6403e05697fb39280e10250c5b91d67288243dc1029e58c5c0301cb6c0b",
+    "hash": "b695cb4778ff01f462c75146d8716c2453aa9ce6207904a9c27e3b49ab832396"
+  },
+  "leaf": "b695cb4778ff01f462c75146d8716c2453aa9ce6207904a9c27e3b49ab832396",
+  "leafIndex": 324,
+  "treeSize": 325,
+  "path": [
+    {
+      "position": "right",
+      "hash": "b695cb4778ff01f462c75146d8716c2453aa9ce6207904a9c27e3b49ab832396"
+    },
+    {
+      "position": "right",
+      "hash": "8c3bdd3f4abdc21d63ac31e71b667cd8c5b0ac8b562fc3f5ccb2bd81dbf28035"
+    },
+    {
+      "position": "left",
+      "hash": "f12823c2d8b6fcfb530825b81c030285c5c8317113b1bb5be758031c4ac6db32"
+    },
+    {
+      "position": "right",
+      "hash": "571ceb98dc511c17aebd6544cf6914e1a2aab987ebba7f4deb1b65877f637691"
+    },
+    {
+      "position": "right",
+      "hash": "32ad1c1f7811e4fea3ab88b42a41607e365e8819a7a02f1c4504112d7e960b69"
+    },
+    {
+      "position": "right",
+      "hash": "f40cec84b9044bda994becc534a723fd55a570ea689d9ce18fa7e30213eac6a5"
+    },
+    {
+      "position": "left",
+      "hash": "f24a87566d8029cb32114f874edae7838bb17d74f1fa04a1c41d7408e2e46389"
+    },
+    {
+      "position": "right",
+      "hash": "50ba35565f99b3b8d6da278b2b74ee3145eb390a5151478285ed209cf8ed27c1"
+    },
+    {
+      "position": "left",
+      "hash": "67138a98f793ca8dcb906ffc71dae7edb558596daaca4e9a84b56fddd5a761e4"
+    }
+  ],
+  "root": "9db5a72e9d0dc7c6006f373c3201c9e30e5e18bd969fe9685f46ff4b8a2afcb8",
+  "algorithm": {
+    "leaf": "SHA-256(canonical JSON of {seq, ts, type, data, prev}), keys sorted, no whitespace",
+    "node": "SHA-256(0x01 || left || right)",
+    "oddLevel": "the last node of an odd level is paired with itself",
+    "fold": "start from the leaf; for each path step, hash (step.hash, acc) when position is \"left\", (acc, step.hash) when \"right\""
+  },
+  "anchor": {
+    "auditSeq": 325,
+    "merkle": "9db5a72e9d0dc7c6006f373c3201c9e30e5e18bd969fe9685f46ff4b8a2afcb8",
+    "head": "b695cb4778ff01f462c75146d8716c2453aa9ce6207904a9c27e3b49ab832396",
+    "txHash": "16e8e482a2e0a7cbd79bce8357733fad186ac9700b84b43f8b3511be2f60154e",
+    "block": "37179e6ba52a81d1519b9af5f1f47243838f811f10bfb43552d57220393b212f",
+    "anchoredAt": "2026-12-08T10:41:25.000Z",
+    "explorer": "https://ccdexplorer.io/testnet/transaction/16e8e482a2e0a7cbd79bce8357733fad186ac9700b84b43f8b3511be2f60154e",
+    "registerDataHex": "a6617467445041554449546176016373657119014564686561645820b695cb4778ff01f462c75146d8716c2453aa9ce6207904a9c27e3b49ab83239664726f6f7458209db5a72e9d0dc7c6006f373c3201c9e30e5e18bd969fe9685f46ff4b8a2afcb8656167656e741906f0",
+    "registerData": "CBOR map {t:\"DPAUDIT\", v:1, agent, seq, head, root}: root is this Merkle root, seq is the tree size",
+    "chainRead": "https://wallet-proxy.testnet.concordium.com/v0/submissionStatus/16e8e482a2e0a7cbd79bce8357733fad186ac9700b84b43f8b3511be2f60154e",
+    "attestation": {
+      "statement": {
+        "type": "dallopay.audit-anchor.v1",
+        "agentId": 1776,
+        "auditSeq": 325,
+        "head": "b695cb4778ff01f462c75146d8716c2453aa9ce6207904a9c27e3b49ab832396",
+        "merkle": "9db5a72e9d0dc7c6006f373c3201c9e30e5e18bd969fe9685f46ff4b8a2afcb8",
+        "registerDataHex": "a6617467445041554449546176016373657119014564686561645820b695cb4778ff01f462c75146d8716c2453aa9ce6207904a9c27e3b49ab83239664726f6f7458209db5a72e9d0dc7c6006f373c3201c9e30e5e18bd969fe9685f46ff4b8a2afcb8656167656e741906f0"
+      },
+      "signatures": [
+        {
+          "alg": "ML-DSA-65",
+          "standard": "FIPS 204",
+          "keyId": "2f739c7f0aea1d53e3c205c40dd15da430105cd0ec84413c37e7585a3efa668b",
+          "signature": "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"
+        },
+        {
+          "alg": "Ed25519",
+          "keyId": "712053fdfd7b5312e74dbea91077fac328e2d5648019a34894b8f3e6c4d75d17",
+          "signature": "6d213a13f40dfd02fa229ca698caf669fa7539a6af47af1fb4fd24ef6807572a8b183ea337e155d59f4cefe6fd17bce88953a633f4a1e1864c8974bca6513700"
+        }
+      ],
+      "signedAt": "2026-12-08T10:41:31.000Z"
+    }
+  },
+  "receipt": {
+    "invoice": "DP-df8f0cc2-e6f1-4bc3-be8c-e105bcad3663",
+    "asset": "EUDemo",
+    "amount": "250000",
+    "payTo": "3adrt6QKPAHWjBE3f4GJMLmnUDyjssh5HtsXDde8Vy5Wi5xxPe",
+    "payer": "36FGWWTNPzYMUPpvXpNCPaSU3NBqkvFUcdSe5P4ZvQC34tfesz",
+    "txHash": "f1c8e62ae7d2bcfd363c5cf09ab3a2fca4451a5279a1e7f113be4bfaf5d7f742",
+    "explorer": "https://ccdexplorer.io/testnet/transaction/f1c8e62ae7d2bcfd363c5cf09ab3a2fca4451a5279a1e7f113be4bfaf5d7f742",
+    "signedReceipt": "https://dallopay-concordium-agent.nanna5934.workers.dev/api/receipts/DP-df8f0cc2-e6f1-4bc3-be8c-e105bcad3663"
+  },
+  "verify": {
+    "browser": "https://dallopay-concordium-agent.nanna5934.workers.dev/#audit",
+    "cli": "node scripts/verify-proof.mjs DP-df8f0cc2-e6f1-4bc3-be8c-e105bcad3663",
+    "steps": [
+      "hash the entry: it must equal leaf",
+      "fold leaf with path: it must equal root",
+      "read the anchor transaction from the Concordium wallet-proxy (chainRead)",
+      "decode its registeredData (CBOR): root and seq must equal root and treeSize here"
+    ]
+  }
+}

@@ -1,0 +1,86 @@
+{
+  "description": "The two own-wallet flows of the live demo, run on Concordium testnet from account B (4BMJ…kpq7F) as a stand-in for a judge’s Concordium Wallet: the same transactions the page asks the wallet to sign, then the same live API calls the page makes. Account B is ours.",
+  "payOverX402": {
+    "invoice": "DP-13f6d739-17f9-4b3e-964d-0b2495f05dbb",
+    "firstAnswer": 402,
+    "transferWithMemo": {
+      "tx": "7a117a85bc427bb7e2a23b2eb23b68f58cb489a400e9433df0d47f830e841430",
+      "explorer": "https://ccdexplorer.io/testnet/transaction/7a117a85bc427bb7e2a23b2eb23b68f58cb489a400e9433df0d47f830e841430"
+    },
+    "presentedAs": "PAYMENT-SIGNATURE {payload:{transactionHash, payer}} at the invoice x402 URL",
+    "answer": 200,
+    "status": "PAID",
+    "checks": [
+      "proof_unused:true",
+      "finalized:true",
+      "success:true",
+      "recipient_is_payTo:true",
+      "amount_exact:true",
+      "memo_is_invoice:true",
+      "payer_is_not_payee:true",
+      "payer_is_claimed:true"
+    ],
+    "paymentResponse": {
+      "success": true,
+      "transaction": "7a117a85bc427bb7e2a23b2eb23b68f58cb489a400e9433df0d47f830e841430",
+      "network": "ccd:4221332d34e1694168c2a0c0b3fd0f27",
+      "payer": "4BMJMoLjEJYSQWx45176iYrGiRYqrGwnpsd4pJvo47jo8kpq7F"
+    }
+  },
+  "pinCardHash": [
+    {
+      "action": "register",
+      "tx": "d7e3125bbfe75524dc7f394e29227708d96d4523a11844b4f1eef690d9a94bf1",
+      "explorer": "https://ccdexplorer.io/testnet/transaction/d7e3125bbfe75524dc7f394e29227708d96d4523a11844b4f1eef690d9a94bf1",
+      "cardUrl": "https://dallopay-concordium-agent.nanna5934.workers.dev/agents/judge/4BMJMoLjEJYSQWx45176iYrGiRYqrGwnpsd4pJvo47jo8kpq7F/agent-card.json",
+      "sha256": "29c584924493d254ba539f5d549ad458a88a55f4ba309c050363d4cdfda5ba0c",
+      "agentId": 2026,
+      "guardVerdict": "PASS",
+      "checks": [
+        {
+          "id": "agent_registered",
+          "label": "Agent #2026 is in the official testnet registry <12802,0>",
+          "pass": true,
+          "detail": "JyP9YJYcge5BNghXdfBCG"
+        },
+        {
+          "id": "badge_official",
+          "label": "The badge token decodes to that registry contract and agent id",
+          "pass": true,
+          "detail": "JyP9YJYcge5BNghXdfBCG"
+        },
+        {
+          "id": "badge_active",
+          "label": "The badge is Active",
+          "pass": true,
+          "detail": "Active"
+        },
+        {
+          "id": "card_served",
+          "label": "The agent card is served",
+          "pass": true,
+          "detail": "https://dallopay-concordium-agent.nanna5934.workers.dev/agents/judge/4BMJMoLjEJYSQWx45176iYrGiRYqrGwnpsd4pJvo47jo8kpq7F/agent-card.json, 610 bytes"
+        },
+        {
+          "id": "card_hash_on_chain",
+          "label": "SHA-256 of the served bytes equals the on-chain metadata hash, byte for byte",
+          "pass": true,
+          "detail": "served 29c584924493d254ba539f5d549ad458a88a55f4ba309c050363d4cdfda5ba0c · on chain 29c584924493d254ba539f5d549ad458a88a55f4ba309c050363d4cdfda5ba0c"
+        },
+        {
+          "id": "card_url_anchored",
+          "label": "The checked URL is the agent_uri stored on chain",
+          "pass": true,
+          "detail": "on chain https://dallopay-concordium-agent.nanna5934.workers.dev/agents/judge/4BMJMoLjEJYSQWx45176iYrGiRYqrGwnpsd4pJvo47jo8kpq7F/agent-card.json"
+        }
+      ]
+    },
+    {
+      "action": "setAgentURI",
+      "tx": "080546c273cf3504222a7eabc0ab6357933a0ebf41e261ba632446907f76b314",
+      "explorer": "https://ccdexplorer.io/testnet/transaction/080546c273cf3504222a7eabc0ab6357933a0ebf41e261ba632446907f76b314",
+      "agentId": 2026,
+      "guardVerdict": "PASS"
+    }
+  ]
+}

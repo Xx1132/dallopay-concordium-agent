@@ -30,11 +30,17 @@ const guard = await checkEndpoint(DOCTOR_PAID)
 const card = await checkCard({agentId: 5120, network: 'mainnet'})
 console.log('x402-guard on x402 Doctor:', guard.verdict, '| card check #5120 mainnet:', card.verdict)
 
-// 2. Their free checks of us: a fresh invoice's x402 URL (answers 402 for 15 minutes) and our badge.
-const created = await (await fetch(AGENT + '/api/invoices', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({amount: '0.01', description: 'interop: checked by x402 Doctor'})})).json()
-const target = created.invoice.x402Url
+// 2. Their checks of us, on the standing x402 resource: the Concordium seller check (REST), then the free MCP tools.
+const target = AGENT + '/x402/pay'
 const theirs = []
-for (const [tool, args] of [['x402_quick_check', {url: target}], ['x402_payee_check', {url: target}], ['concordium_badge_check', {badge: DALLOPAY.badge}]]) {
+{
+  const r = await fetch(DOCTOR + '/api/v1/concordium/seller', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({url: target}), signal: AbortSignal.timeout(90000)})
+  const result = await r.json()
+  theirs.push({tool: 'POST /api/v1/concordium/seller', arguments: {url: target}, http: r.status, result})
+  console.log('concordium/seller ->', JSON.stringify({badge: result.badge?.verdict, proof: result.proof?.status, facts: result.proof?.facts}))
+}
+// The seller check above already holds the badge verdict and each payTo's outcome; the quick check adds the protocol.
+for (const [tool, args] of [['x402_quick_check', {url: target}]]) {
   const r = await doctorTool(tool, args)
   theirs.push(r)
   console.log(tool, '->', JSON.stringify(r.result ?? r.error).slice(0, 400))
@@ -50,7 +56,7 @@ const record = {
       card: guard.card, vouched: guard.payable.map(o => ({network: o.network, asset: o.asset, amount: o.amount, payTo: o.payTo, by: o.by})), optionsRead: guard.options.length, warnings: guard.warnings},
     cardCheck: {verdict: card.verdict, sha256: card.card.sha256, onChain: card.agent?.metadataHash ?? null, bytes: card.card.bytes, url: card.card.url},
     paid: false, whyNotPaid: 'x402 Doctor sells on mainnet networks (USDC on Base and others) and offers no Concordium testnet option; DalloPay’s buyer agent holds test funds only. The identity checks are what this record is about.',
-    theirChecksOfDalloPay: {target, badge: DALLOPAY.badge, via: DOCTOR + '/mcp (free tools)', results: theirs}
+    theirChecksOfDalloPay: {target, badge: DALLOPAY.badge, via: DOCTOR + '/api/v1/concordium/seller and ' + DOCTOR + '/mcp (free tools)', results: theirs}
   }]
 }
 writeFileSync(new URL('../src/interop-production.js', import.meta.url), `// Written by scripts/interop-production.mjs: x402-guard run against a production x402 service whose agent
