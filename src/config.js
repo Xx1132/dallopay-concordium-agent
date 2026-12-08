@@ -50,3 +50,12 @@ export const ANCHORED_CARD = Object.freeze({
   uri: 'https://dallopay-concordium-agent.nanna5934.workers.dev/.well-known/agent-card.json',
   sha256: '0b56ad95da549e659ec1a8506ea9d9c79c9158934375cd584531e7eeaef2280f'
 })
+
+// Base Sepolia side of cross-chain settlement (scripts/base-setup.mjs, December 8, 2026): the treasury's
+// ERC-4337 account and the DalloTestSettlementDollar token it alone can settle through. Both addresses
+// follow from the treasury key and the contract bytecode (CREATE2); the test suite recomputes the token's.
+export const BASE_SETTLEMENT = Object.freeze({
+  treasuryAccount: '0xc48955ba94d9d926295ee1d8bef519dc89b477cb',
+  token: '0x3b00e7e43ab26a6a6d3e1425dcc5a5f2fbdc428a',
+  deployTx: '0x2cec3313961adea84fac55de3d1d9f4e3072c8b7dffcfc9b3c3b3f4f95ab9ce0'
+})

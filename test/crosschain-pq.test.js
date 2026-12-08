@@ -8,8 +8,13 @@ import { deriveAttestationKeys, signStatement, verifyAttestation, statementBytes
 import { generateSettlementKeys, solanaAddress, evmAddress, base58 } from '../src/cis8.js'
 import { base58decode, signTransfer } from '../src/solana.js'
 import { decodeSignedTx, signEip1559 } from '../src/evm.js'
+import { AA, encode, tokenAddress, userOpHash, signUserOp } from '../src/aa.js'
+import { settlementQuote } from '../src/quote.js'
 import { guardSeller } from '../src/interop.js'
-import { TESTNET } from '../src/config.js'
+import { TESTNET, BASE_SETTLEMENT } from '../src/config.js'
+import { readFileSync } from 'node:fs'
+import { secp256k1 } from '@noble/curves/secp256k1.js'
+import { keccak_256 } from '@noble/hashes/sha3.js'
 import { canonicalJson, toHex, sha256Hex } from '../src/util.js'
 
 const SEED = '42'.repeat(32)
@@ -46,15 +51,40 @@ function fakeSolana({funded = true} = {}) {
   }
 }
 const fakeEvm = () => ({balance: async () => 0n, nonce: async () => 0n, fees: async () => ({maxPriorityFeePerGas: 1n, maxFeePerGas: 2n}), readTransfer: async () => null})
+/** A Base Sepolia stand-in for the sponsored user operation: it decodes execute(token, 0, settle(merchant, amount, memo)) and enforces one settlement per memo like the contract. */
+function fakeAa({fail = false} = {}) {
+  const sent = [], used = new Set(), byTx = new Map()
+  return {
+    sent,
+    async send({callData, sender}) {
+      if (fail) throw Error('eth_paymasterAndDataForUserOperation (paymaster.base.org): no paymaster found')
+      const h = callData.slice(2)
+      assert.equal(h.slice(0, 8), encode.execute('0x' + '00'.repeat(20), 0n, '0x').slice(2, 10))
+      const token = '0x' + h.slice(8 + 24, 8 + 64), inner = h.slice(8 + 64 * 4)
+      const merchant = '0x' + inner.slice(8 + 24, 8 + 64), amount = BigInt('0x' + inner.slice(8 + 64, 8 + 128)).toString()
+      const len = parseInt(inner.slice(8 + 192, 8 + 256), 16), memo = Buffer.from(inner.slice(8 + 256, 8 + 256 + len * 2), 'hex').toString()
+      if (used.has(memo)) return {userOpHash: '0x' + 'ee'.repeat(32), success: false, txHash: '0x' + 'ef'.repeat(32), block: 2}
+      used.add(memo)
+      const txHash = '0x' + crypto.randomBytes(32).toString('hex')
+      byTx.set(txHash, {success: true, block: 1, event: true, merchant, amount, memo, token, sender})
+      sent.push({token, merchant, amount, memo, sender})
+      return {userOpHash: '0x' + 'ab'.repeat(32), success: true, txHash, block: 1, paymaster: '0xf5d253b62543c6ef526309d497f619cef95ad430', bundler: 'test'}
+    },
+    readSettlement: async tx => byTx.get(tx) ?? null,
+    isSettled: async (token, memo) => used.has(memo)
+  }
+}
+const fakeQuote = async inv => ({at: '2026-12-08T00:00:00.000Z', invoiceAsset: inv.asset, invoiceAmount: inv.amount, usdValue: '0.0001', microUsd: '100', lamports: '1667', rates: {}, assumptions: []})
+const fakeCatalog = async ids => ({catalog: 'https://dallopay.com/api/v1/assets?operation=transfer', apiVersion: '1', assets: Object.fromEntries(ids.map(id => [id, {assetId: id}]))})
 
 function settlementApp({funded = true, withBadge = true} = {}) {
-  const solana = fakeSolana({funded})
+  const solana = fakeSolana({funded}), aa = fakeAa()
   const t = testApp({
     owners: withBadge ? {[PAYER]: [{tokenId: 1981, status: 'Active', badge: BUYER_BADGE}]} : {},
     record: badge => badge === BUYER_BADGE ? badgeRecord({badge, tokenId: 1981, owner: PAYER, agentWallet: PAYER}) : badgeRecord(),
-    extra: {attestationSeed: SEED, settlementKeys: pub, solana, evm: fakeEvm()}
+    extra: {attestationSeed: SEED, settlementKeys: pub, solana, evm: fakeEvm(), aa, quote: fakeQuote, catalog: fakeCatalog}
   })
-  return {...t, solana}
+  return {...t, solana, aa}
 }
 function verifiedZk(store) {
   const id = crypto.randomBytes(16).toString('hex')
@@ -135,6 +165,7 @@ test('settlement: refused before any transfer when the buyer has no ZK proof or 
   assert.equal(res.status, 403)
   assert.equal(body.error, 'settlement_gate_zk_age_18')
   assert.equal(t.solana.sent.size, 0)
+  assert.equal(t.aa.sent.length, 0)
   const u = settlementApp({withBadge: false})
   const inv2 = await paidInvoice(u, {amount: '0.01', zkSession: verifiedZk(u.store)})
   const b2 = await (await post(u.call, '/api/settlements', {invoiceId: inv2.id})).json()
@@ -146,7 +177,7 @@ test('settlement: refused before any transfer when the buyer has no ZK proof or 
   t.close(); u.close()
 })
 
-test('settlement: all gates pass -> Solana transfer to the CIS-8-bound address with the Concordium tx in its memo; Base signed; receipt attested; once per payment', async () => {
+test('settlement: all gates pass -> Base settle() to the CIS-8-bound address at the quoted value, Solana transfer with the Concordium tx in its memo; receipt attested; once per payment', async () => {
   const t = settlementApp()
   const zk = verifiedZk(t.store)
   const inv = await paidInvoice(t, {amount: '0.05', zkSession: zk})
@@ -155,26 +186,29 @@ test('settlement: all gates pass -> Solana transfer to the CIS-8-bound address w
   assert.equal(res.status, 201, JSON.stringify(s))
   assert.equal(s.status, 'SETTLED')
   const paid = (await (await t.call('/api/invoices/' + inv.id)).json())
-  const [sol, base] = s.receipt.destinations
+  const [base, sol] = s.receipt.destinations
   assert.equal(sol.status, 'settled')
   assert.equal(sol.address, solanaAddress(pub.solana))
   assert.equal(sol.amount, '890880', 'first transfer to a new account carries the rent-exempt minimum')
   assert.ok(sol.memo.includes(paid.txHash))
   assert.equal(sol.matches, true)
-  assert.equal(base.status, 'signed_not_broadcast')
-  const decoded = decodeSignedTx(base.signedTransaction)
-  assert.equal(decoded.from, deriveAttestationKeys(SEED).base.address)
-  assert.equal(decoded.to, evmAddress(pub.base).toLowerCase())
-  assert.equal(decoded.value, (50_000n * 1_000_000_000n).toString())
-  assert.equal(decoded.memo, sol.memo)
+  assert.equal(base.status, 'settled')
+  assert.equal(base.amount, '100', 'the quoted USD value in micro-tDUSD')
+  assert.equal(base.memo, sol.memo)
+  assert.deepEqual(t.aa.sent[0], {token: BASE_SETTLEMENT.token, merchant: evmAddress(pub.base).toLowerCase(), amount: '100', memo: base.memo, sender: BASE_SETTLEMENT.treasuryAccount})
+  assert.equal(base.dallopayAssetId, 'base:usdc')
+  assert.equal(s.receipt.quote.microUsd, '100')
+  assert.equal(s.receipt.dallopay.assets['solana:sol'].assetId, 'solana:sol')
   assert.deepEqual(s.receipt.gates.map(g => g.id), ['payment_final', 'seller_badge', 'buyer_badge', 'zk_age_18', 'cis8_solana', 'cis8_base'])
   assert.equal(s.receipt.identity.buyerAgent.agentId, 1981)
   const v = await (await t.call(`/api/settlements/${s.id}/verify`)).json()
   assert.equal(v.attestation.verified, true)
-  assert.equal(v.legs[0].matches, true)
+  assert.deepEqual(v.legs.map(l => l.matches), [true, true])
+  assert.equal(v.legs[0].memoUsedOnce, true)
   const again = await (await post(t.call, '/api/settlements', {invoiceId: inv.id})).json()
   assert.equal(again.reused, true)
   assert.equal(t.solana.sent.size, 1)
+  assert.equal(t.aa.sent.length, 1)
   const audit = await (await t.call('/api/audit')).json()
   const entry = audit.entries.find(e => e.type === 'settlement.completed')
   assert.equal(entry.data.receiptSha256, await sha256Hex(canonicalJson(s.receipt)))
@@ -185,9 +219,10 @@ test('settlement: an unfunded treasury gives a signed Solana transaction that is
   const t = settlementApp({funded: false})
   const inv = await paidInvoice(t, {amount: '0.01', zkSession: verifiedZk(t.store)})
   const s = await (await post(t.call, '/api/settlements', {invoiceId: inv.id})).json()
-  assert.equal(s.status, 'SIGNED')
-  assert.equal(s.receipt.destinations[0].status, 'signed_not_broadcast')
-  assert.match(s.receipt.destinations[0].reason, /not broadcast/)
+  assert.equal(s.status, 'SETTLED', 'the Base leg needs no funds')
+  const solLeg = s.receipt.destinations.find(l => l.chain === 'Solana devnet')
+  assert.equal(solLeg.status, 'signed_not_broadcast')
+  assert.match(solLeg.reason, /not broadcast/)
   assert.equal(t.solana.sent.size, 0)
   t.close()
 })
@@ -196,27 +231,64 @@ test('settlement: when the server cannot reach Solana devnet it signs over a cal
   const blocked = Object.assign(fakeSolana(), {balance: async () => { throw Error('Solana getBalance: Your IP or provider is blocked from this endpoint') }})
   const mk = () => testApp({owners: {[PAYER]: [{tokenId: 1981, status: 'Active', badge: BUYER_BADGE}]},
     record: badge => badge === BUYER_BADGE ? badgeRecord({badge, tokenId: 1981, owner: PAYER, agentWallet: PAYER}) : badgeRecord(),
-    extra: {attestationSeed: SEED, settlementKeys: pub, solana: blocked, evm: fakeEvm()}})
+    extra: {attestationSeed: SEED, settlementKeys: pub, solana: blocked, evm: fakeEvm(), aa: fakeAa({fail: true}), quote: fakeQuote, catalog: fakeCatalog}})
   const t = mk()
   const inv = await paidInvoice(t, {amount: '0.05', zkSession: verifiedZk(t.store)})
   const blockhash = base58(new Uint8Array(32).fill(5))
   const s = await (await post(t.call, '/api/settlements', {invoiceId: inv.id, solanaBlockhash: blockhash})).json()
   assert.equal(s.status, 'SIGNED_FOR_RELAY')
-  const leg = s.receipt.destinations[0]
+  const leg = s.receipt.destinations.find(l => l.chain === 'Solana devnet')
   assert.equal(leg.status, 'signed_for_relay')
+  assert.equal(s.receipt.destinations[0].status, 'error', 'a paymaster refusal is reported, never as settled')
   const tx = Uint8Array.from(atob(leg.signedTransactionBase64), c => c.charCodeAt(0))
   const keys = deriveAttestationKeys(SEED)
   assert.ok(ed25519.verify(tx.slice(1, 65), tx.slice(65), keys.solana.publicKey), 'signed by the treasury key')
   assert.equal(base58(tx.slice(1, 65)), leg.txHash, 'the transaction id is the signature')
   assert.equal(base58(tx.slice(65 + 3 + 1 + 4 * 32, 65 + 3 + 1 + 5 * 32)), blockhash)
-  assert.equal(s.attestation.statement.destinations[0].txHash, leg.txHash, 'the signed receipt commits to the transaction id before broadcast')
+  assert.equal(s.attestation.statement.destinations[1].txHash, leg.txHash, 'the signed receipt commits to the transaction id before broadcast')
   assert.equal((await (await post(t.call, '/api/settlements', {invoiceId: inv.id, solanaBlockhash: 'not base58!'})).json()).reused, true)
   const u = mk()
   const inv2 = await paidInvoice(u, {amount: '0.05', zkSession: verifiedZk(u.store)})
   assert.equal((await (await post(u.call, '/api/settlements', {invoiceId: inv2.id, solanaBlockhash: '0OIl'})).json()).error, 'invalid_blockhash')
   const s2 = await (await post(u.call, '/api/settlements', {invoiceId: inv2.id})).json()
-  assert.equal(s2.receipt.destinations[0].status, 'error')
+  assert.equal(s2.receipt.destinations[1].status, 'error')
   t.close(); u.close()
+})
+
+test('settlement quote: the median of the market sources prices the invoice; no source means no settlement', async () => {
+  const prices = {'ids=concordium': {concordium: {usd: 0.0021}}, 'CCD-USDT': {data: {price: '0.0020'}}, 'CCD_USDT': [{last: '0.0019'}], 'CCDUSDT': {price: 'oops'},
+    'pair=SOLUSD': {result: {SOLUSD: {c: ['60.00']}}}, 'SOL-USDT': {data: {price: '61'}}, 'ids=solana': {solana: {usd: 59}}, 'pair=EURUSD': {result: {ZEURZUSD: {c: ['1.08600']}}}}
+  const fetchImpl = async url => { const k = Object.keys(prices).find(k => url.includes(k)); return k ? new Response(JSON.stringify(prices[k])) : new Response('no', {status: 500}) }
+  const q = await settlementQuote({asset: 'CCD', amount: '50000', decimals: 6}, {fetchImpl})
+  assert.equal(q.rates['CCD/USD'].usd, '0.0020')
+  assert.equal(q.rates['CCD/USD'].medianOf, 3)
+  assert.deepEqual([q.usdValue, q.microUsd, q.lamports], ['0.0001', '100', '1666'])
+  const e = await settlementQuote({asset: 'EUDemo', amount: '250000', decimals: 6}, {fetchImpl})
+  assert.deepEqual([e.usdValue, e.microUsd, e.lamports], ['0.2715', '271500', '4525000'])
+  await assert.rejects(settlementQuote({asset: 'CCD', amount: '50000', decimals: 6}, {fetchImpl: async () => new Response('down', {status: 503})}), /No market source/)
+  const t = settlementApp()
+  const down = testApp({owners: {[PAYER]: [{tokenId: 1981, status: 'Active', badge: BUYER_BADGE}]}, record: badge => badge === BUYER_BADGE ? badgeRecord({badge, tokenId: 1981, owner: PAYER, agentWallet: PAYER}) : badgeRecord(),
+    extra: {attestationSeed: SEED, settlementKeys: pub, solana: t.solana, evm: fakeEvm(), aa: t.aa, quote: async () => { throw Object.assign(Error('No market source answered'), {status: 503}) }, catalog: fakeCatalog}})
+  const inv = await paidInvoice(down, {amount: '0.05', zkSession: verifiedZk(down.store)})
+  const r = await post(down.call, '/api/settlements', {invoiceId: inv.id})
+  assert.ok(r.status >= 500)
+  assert.equal(t.aa.sent.length + t.solana.sent.size, 0)
+  t.close(); down.close()
+})
+
+test('base settlement: the token address follows from the committed bytecode and the treasury account; a user operation is signed by the treasury owner', () => {
+  const build = JSON.parse(readFileSync(new URL('../contracts/build/DalloTestSettlementDollar.json', import.meta.url), 'utf8'))
+  assert.equal(tokenAddress(build.bytecode, BASE_SETTLEMENT.treasuryAccount), BASE_SETTLEMENT.token)
+  const keys = deriveAttestationKeys(SEED)
+  const op = {sender: BASE_SETTLEMENT.treasuryAccount, nonce: '0x1', initCode: '0x', callData: encode.execute(BASE_SETTLEMENT.token, 0n, encode.settle(evmAddress(pub.base), 100n, 'memo')),
+    callGasLimit: '0x10000', verificationGasLimit: '0x10000', preVerificationGas: '0x10000', maxFeePerGas: '0x10', maxPriorityFeePerGas: '0x1', paymasterAndData: '0x' + 'f5'.repeat(20)}
+  const sig = Buffer.from(signUserOp(op, keys.base.secret).slice(2), 'hex')
+  const hash = Buffer.from(userOpHash(op).slice(2), 'hex')
+  const digest = keccak_256(Buffer.concat([Buffer.from('\x19Ethereum Signed Message:\n32'), hash]))
+  const pubkey = secp256k1.Signature.fromBytes(Uint8Array.from([sig[64] - 27, ...sig.slice(0, 64)]), 'recovered').recoverPublicKey(digest)
+  assert.equal(evmAddress(toHex(pubkey.toBytes(false))), keys.base.address)
+  assert.notEqual(userOpHash({...op, callData: encode.execute(BASE_SETTLEMENT.token, 0n, encode.settle(evmAddress(pub.base), 101n, 'memo'))}), userOpHash(op), 'the amount is under the signature')
+  assert.equal(AA.entryPoint, '0x5FF137D4b0FDCD49DcA30c7CF57E578a026d2789')
 })
 
 test('solana and base encodings: the treasury signature covers the message; the EVM signer is recovered from the raw transaction', () => {

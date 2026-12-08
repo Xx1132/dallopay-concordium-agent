@@ -2,7 +2,7 @@
 // (Durable Object) and the Node server. `api` holds the operations; HTTP routes and MCP tools
 // are thin wrappers around it.
 import { AccountAddress } from '@concordium/web-sdk'
-import { TESTNET, DALLOPAY, LIMITS, txUrl } from './config.js'
+import { TESTNET, DALLOPAY, LIMITS, BASE_SETTLEMENT, txUrl } from './config.js'
 import { HttpError, parseCcd, formatCcd, nowSeconds, toHex, fromHex, sha256Hex } from './util.js'
 import * as registry from './registry.js'
 import { preflight } from './guard.js'
@@ -17,6 +17,8 @@ import { deriveAttestationKeys, signStatement, verifyAttestation, keyAnchorBytes
 import { createSettlement } from './settlement.js'
 import { createSolana } from './solana.js'
 import { createEvm } from './evm.js'
+import { createAa } from './aa.js'
+import { settlementQuote, dallopayAssets } from './quote.js'
 import { guardSeller } from './interop.js'
 import { INTEROP_RECORD } from './interop-record.js'
 
@@ -42,7 +44,7 @@ function formatUnits(units, decimals) {
 }
 
 export function createApp({store, chain, sponsor, payer, publicUrl, settlementKeys = {}, reg = registry, zk = null, background = p => p.catch(() => {}), plt = {info: pltInfo, list: listPlts}, adminToken = null,
-  attestationSeed = null, solana = createSolana(), evm = createEvm(), interopFetch = (...a) => fetch(...a)}) {
+  attestationSeed = null, solana = createSolana(), evm = createEvm(), aa = createAa({evm}), baseSettlement = BASE_SETTLEMENT, quote = settlementQuote, catalog = dallopayAssets, interopFetch = (...a) => fetch(...a)}) {
   const audit = createAuditLog(store, {agent: {badge: DALLOPAY.badge, agentId: DALLOPAY.agentId}})
   // Post-quantum attestations (ML-DSA-65 + Ed25519) and the cross-chain settlement treasury keys.
   const keys = attestationSeed ? deriveAttestationKeys(attestationSeed) : null
@@ -114,7 +116,7 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
     if (h.halted) throw new HttpError(503, 'agent_halted', 'The operator has halted this agent: no invoices, signatures or sponsored payments' + (h.reason ? ` (${h.reason})` : ''))
   }
 
-  const settlement = keys ? createSettlement({store, chain, audit, reg, resolve, keys, solana, evm, settlementKeys,
+  const settlement = keys ? createSettlement({store, chain, audit, reg, resolve, keys, solana, evm, aa, baseSettlement, quote, catalog, settlementKeys,
     accountBadge: account => registry.accountBadge(account, {resolve, owned: reg.agentsOwnedBy ?? (async () => [])}),
     anchorLater: reason => background(anchorNow(reason).catch(() => {})), pltTransfer: pltTransferFromNode}) : null
   const needSettlement = () => { if (!settlement) throw new HttpError(503, 'settlement_disabled', 'No attestation seed configured on this deployment'); return settlement }
@@ -139,7 +141,7 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
         facilitator: sponsor ? {feePayer: sponsor.address} : null, demoPayer: payer?.address ?? null,
         settlementKeys: {base: settlementKeys.base ?? null, solana: settlementKeys.solana ?? null},
         attestation: keys ? {mldsa65KeyId: keys.pq.id, ed25519: toHex(keys.ed.publicKey), keys: publicUrl + '/.well-known/attestation-keys.json', onChainAnchor: keyAnchor()} : null,
-        settlementTreasury: keys ? {solanaDevnet: keys.solana.address, baseSepolia: keys.base.address} : null,
+        settlementTreasury: keys ? {solanaDevnet: keys.solana.address, baseSepolia: {account: baseSettlement.treasuryAccount, owner: keys.base.address, token: baseSettlement.token}} : null,
         registries: {cis8004: TESTNET.cis8004.text, cis8: TESTNET.cis8.text, mcp: TESTNET.registryMcp, indexer: TESTNET.indexer},
         audit: head, lastAnchor: anchor && {txHash: anchor.tx_hash, auditSeq: Number(anchor.audit_seq), explorer: txUrl(anchor.tx_hash)},
         endpoints: {mcp: publicUrl + '/mcp', agentCard: publicUrl + '/.well-known/agent-card.json', x402: publicUrl + '/x402/invoices/{id}', facilitator: publicUrl + '/facilitator'}

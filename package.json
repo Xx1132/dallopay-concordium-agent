@@ -47,6 +47,7 @@
     "node": ">=22.13"
   },
   "devDependencies": {
+    "solc": "^0.8.30",
     "wrangler": "^4.171.1"
   }
 }

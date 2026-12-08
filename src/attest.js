@@ -76,7 +76,7 @@ export function publicAttestationKeys(keys, anchor = null) {
     message: 'UTF-8("DalloPay attestation v1\\n") || canonical JSON of the statement (sorted keys)',
     mldsa65: {alg: 'ML-DSA-65', standard: 'FIPS 204 (context empty)', publicKey: b64(keys.pq.publicKey), sha256: keys.pq.id, bytes: keys.pq.publicKey.length},
     ed25519: {alg: 'Ed25519', publicKey: toHex(keys.ed.publicKey)},
-    settlementTreasury: {solanaDevnet: keys.solana.address, baseSepolia: keys.base.address},
+    settlementTreasury: {solanaDevnet: keys.solana.address, baseSepoliaOwner: keys.base.address},
     onChainAnchor: anchor
   }
 }

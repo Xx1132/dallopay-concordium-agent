@@ -1,0 +1,54 @@
+{
+ "checkedAt": "2026-12-08T06:04:27.232Z",
+ "tool": "https://veriflow-yrhp.onrender.com/mcp check_seller (VeriFlow, another Trusted Agents team)",
+ "sellerUrl": "https://dallopay-concordium-agent.nanna5934.workers.dev/x402/invoices/DP-83fa6572-540f-44a9-8311-a402ceb9d241",
+ "invoice": "DP-83fa6572-540f-44a9-8311-a402ceb9d241",
+ "result": {
+  "network": "testnet",
+  "would_pay": true,
+  "agent": "1776",
+  "summary": "seller verified: agent #1776 (JyP9YR7FtcBfA9LCHLQHU), owner 3adrt6QKPAHWjBE3f4GJMLmnUDyjssh5HtsXDde8Vy5Wi5xxPe, paying its on-chain wallet; delivery record: unproven",
+  "checks": [
+   {
+    "name": "seller advertises a Verified by Concordium badge",
+    "ok": true,
+    "detail": "badge JyP9YR7FtcBfA9LCHLQHU"
+   },
+   {
+    "name": "registered and Active in the CIS-8004 Agent Registry",
+    "ok": true,
+    "detail": "agent #1776, status Active, owner 3adrt6QKPAHWjBE3f4GJMLmnUDyjssh5HtsXDde8Vy5Wi5xxPe (read from a Concordium node)"
+   },
+   {
+    "name": "official badge check passes (identity-verified owner)",
+    "ok": true,
+    "detail": "15 checks passed"
+   },
+   {
+    "name": "Agent Card unchanged since pinned on-chain (own SHA-256)",
+    "ok": true,
+    "detail": "sha256 0b56ad95da549e659ec1a8506ea9d9c79c9158934375cd584531e7eeaef2280f vs on-chain 0b56ad95da549e659ec1a8506ea9d9c79c9158934375cd584531e7eeaef2280f"
+   },
+   {
+    "name": "payTo is the agent's on-chain wallet",
+    "ok": true,
+    "detail": "payTo 3adrt6QKPAHWjBE3f4GJMLmnUDyjssh5HtsXDde8Vy5Wi5xxPe, on-chain agentWallet 3adrt6QKPAHWjBE3f4GJMLmnUDyjssh5HtsXDde8Vy5Wi5xxPe"
+   },
+   {
+    "name": "independent delivery record (vet402, another team's service)",
+    "ok": true,
+    "detail": "verdict \"unproven\" from 0 paid request(s): Seller ID: not proven (neutral) + delivery unproven. It becomes \"go\" once vet402, which pays sellers itself, has bought from this seller and recorded the deliveries; it does not affect the verdict here (policy block-no)"
+   }
+  ],
+  "asks": {
+   "scheme": "exact",
+   "network": "ccd:4221332d34e1694168c2a0c0b3fd0f27",
+   "asset": "CCD",
+   "amount": "10000",
+   "payTo": "3adrt6QKPAHWjBE3f4GJMLmnUDyjssh5HtsXDde8Vy5Wi5xxPe",
+   "maxTimeoutSeconds": 300
+  },
+  "note": "Holds only for the payment terms in `asks` (payTo, amount, asset, network). Before paying, compare them with the 402 your own client received: a seller can answer differently to different callers.",
+  "paid": false
+ }
+}

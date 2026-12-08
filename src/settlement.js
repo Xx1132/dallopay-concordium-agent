@@ -6,25 +6,29 @@
 //   3. the buyer is a CIS-8004 agent with a verified badge,
 //   4. the buyer's Verify & Access proof (age >= 18, zero-knowledge) is verified for this invoice,
 //   5. CIS-8 owner_of_key says the destination key belongs to the badge owner.
-// Each leg is a real Solana devnet / Base Sepolia transfer from DalloPay's settlement treasury whose
-// memo names the Concordium payment. A treasury without test funds gives a signed transaction that is
-// not broadcast, labelled as such. The receipt is signed with ML-DSA-65 and Ed25519.
+// The amount is the invoice's USD value at a market quote taken at settlement time (src/quote.js).
+// Base Sepolia leg: a real transaction with no funds needed. The treasury is an ERC-4337 account whose
+// gas Base's public Sepolia paymaster sponsors; it calls DalloTestSettlementDollar.settle(), which
+// credits tDUSD (a test token) to the merchant's CIS-8-bound address once per memo.
+// Solana devnet leg: a System transfer + memo signed by the treasury key; with no devnet SOL it is
+// returned signed and labelled as not broadcast. Every memo names the Concordium payment.
+// The receipt is signed with ML-DSA-65 and Ed25519.
 import { TESTNET, DALLOPAY, txUrl } from './config.js'
 import { HttpError, nowSeconds, toHex, sha256Hex, canonicalJson, fromHex } from './util.js'
 import { solanaAddress, evmAddress } from './cis8.js'
 import { SOLANA_DEVNET, signTransfer, solanaKey } from './solana.js'
-import { BASE_SEPOLIA, signEip1559 } from './evm.js'
+import { BASE_SEPOLIA } from './evm.js'
+import { encode } from './aa.js'
 import { signStatement } from './attest.js'
 
-// Test-network mirror of the invoice amount: one smallest unit (microCCD, or the PLT's smallest unit)
-// becomes one lamport on Solana devnet and one gwei on Base Sepolia. Not an exchange rate.
-export const MIRROR = Object.freeze({rule: '1 smallest invoice unit = 1 lamport (Solana devnet) = 1 gwei (Base Sepolia); a test value, not an exchange rate', maxUnits: 1_000_000n})
+// A test settlement carries at most this much value (micro-USD at the quote).
+export const MAX_SETTLEMENT_MICRO_USD = 2_000_000n
 const check = (id, label, pass, detail) => ({id, label, pass: !!pass, detail})
 
 export const SETTLEMENT_SCHEMA = `CREATE TABLE IF NOT EXISTS settlements (
   id TEXT PRIMARY KEY, invoice TEXT NOT NULL UNIQUE, status TEXT NOT NULL, receipt TEXT, attestation TEXT, created INTEGER NOT NULL)`
 
-export function createSettlement({store, chain, audit, reg, resolve, keys, solana, evm, settlementKeys, accountBadge, anchorLater, pltTransfer}) {
+export function createSettlement({store, chain, audit, reg, resolve, keys, solana, evm, aa, baseSettlement, quote, catalog, settlementKeys, accountBadge, anchorLater, pltTransfer}) {
   store.sql.all(SETTLEMENT_SCHEMA)
 
   async function gates(inv) {
@@ -54,7 +58,7 @@ export function createSettlement({store, chain, audit, reg, resolve, keys, solan
 
   async function solanaLeg(memo, units, relayBlockhash) {
     const to = solanaAddress(settlementKeys.solana)
-    const leg = {network: SOLANA_DEVNET.caip2, chain: 'Solana devnet', address: to, addressExplorer: SOLANA_DEVNET.addressExplorer(to), unit: 'lamports', amount: units.toString(), memo, from: keys.solana.address}
+    const leg = {network: SOLANA_DEVNET.caip2, chain: 'Solana devnet', address: to, addressExplorer: SOLANA_DEVNET.addressExplorer(to), asset: 'SOL', unit: 'lamports', amount: units.toString(), memo, from: keys.solana.address, dallopayAssetId: 'solana:sol'}
     // One request at a time: public devnet nodes rate-limit bursts.
     let balance, destBalance, rentMin, blockhash
     try {
@@ -87,22 +91,18 @@ export function createSettlement({store, chain, audit, reg, resolve, keys, solan
     return {...leg, status: matches ? 'settled' : (fin.status === 'failed' ? 'failed' : 'submitted'), txHash: signature, explorerUrl: SOLANA_DEVNET.explorer(signature), slot: fin.slot, readBack: read, matches}
   }
 
-  async function baseLeg(memo, units) {
+  async function baseLeg(memo, amount) {
     const to = evmAddress(settlementKeys.base)
-    const wei = units * 1_000_000_000n
-    const leg = {network: BASE_SEPOLIA.caip2, chain: 'Base Sepolia', address: to, addressExplorer: BASE_SEPOLIA.addressExplorer(to), unit: 'wei', amount: wei.toString(), memo, from: keys.base.address}
-    const [balance, nonce, fees] = await Promise.all([evm.balance(keys.base.address), evm.nonce(keys.base.address), evm.fees()])
-    const data = new TextEncoder().encode(memo)
-    const signed = signEip1559({secret: keys.base.secret, nonce, ...fees, to, value: wei, data})
-    if (balance < wei + BigInt(signed.gas) * fees.maxFeePerGas) {
-      return {...leg, status: 'signed_not_broadcast', txHash: signed.hash, signedTransaction: signed.raw,
-        reason: `settlement treasury ${keys.base.address} holds ${balance} wei on Base Sepolia; the signed transfer was not broadcast (it stays valid for nonce ${nonce})`}
-    }
-    const hash = await evm.send(signed.raw)
-    const rcpt = await evm.waitReceipt(hash, 60000)
-    const read = rcpt.status === 'success' ? await evm.readTransfer(hash) : null
-    const matches = !!read && read.success && read.to?.toLowerCase() === to.toLowerCase() && read.from?.toLowerCase() === keys.base.address.toLowerCase() && read.value === wei.toString() && read.memo === memo
-    return {...leg, status: matches ? 'settled' : rcpt.status, txHash: hash, explorerUrl: BASE_SEPOLIA.explorer(hash), block: rcpt.block, readBack: read, matches}
+    const {token, treasuryAccount} = baseSettlement
+    const leg = {network: BASE_SEPOLIA.caip2, chain: 'Base Sepolia', address: to, addressExplorer: BASE_SEPOLIA.addressExplorer(to), asset: 'tDUSD', token,
+      tokenExplorer: BASE_SEPOLIA.addressExplorer(token), unit: 'micro-tDUSD (6 decimals)', amount: amount.toString(), memo, from: treasuryAccount, dallopayAssetId: 'base:usdc',
+      method: 'ERC-4337 user operation from the treasury account; gas sponsored by Base\u2019s public Sepolia paymaster; DalloTestSettlementDollar.settle(merchant, amount, memo)'}
+    if (amount <= 0n) return {...leg, status: 'skipped', reason: 'the invoice value rounds to 0 micro-USD at the quote'}
+    const r = await aa.send({ownerSecret: keys.base.secret, owner: keys.base.address, sender: treasuryAccount, callData: encode.execute(token, 0n, encode.settle(to, amount, memo))})
+    if (!r.txHash) return {...leg, status: 'submitted', userOpHash: r.userOpHash, bundler: r.bundler}
+    const read = await aa.readSettlement(r.txHash, token)
+    const matches = r.success === true && !!read?.event && read.success && read.merchant.toLowerCase() === to.toLowerCase() && read.amount === amount.toString() && read.memo === memo
+    return {...leg, status: matches ? 'settled' : 'failed', txHash: r.txHash, explorerUrl: BASE_SEPOLIA.explorer(r.txHash), block: r.block, userOpHash: r.userOpHash, paymaster: r.paymaster, bundler: r.bundler, readBack: read, matches}
   }
 
   const view = row => row && {id: row.id, invoice: row.invoice, status: row.status, receipt: JSON.parse(row.receipt), attestation: row.attestation ? JSON.parse(row.attestation) : null, created: Number(row.created)}
@@ -115,7 +115,7 @@ export function createSettlement({store, chain, audit, reg, resolve, keys, solan
       return {invoice: invoiceId, ok: g.ok, checks: g.checks}
     },
 
-    async settle(invoiceId, {chains = ['solana', 'base'], ip, solanaBlockhash} = {}) {
+    async settle(invoiceId, {chains = ['base', 'solana'], ip, solanaBlockhash} = {}) {
       const inv = store.invoice(invoiceId)
       if (!inv) throw new HttpError(404, 'unknown_invoice', 'Unknown invoice')
       const done = store.one('SELECT * FROM settlements WHERE invoice=?', invoiceId)
@@ -123,14 +123,16 @@ export function createSettlement({store, chain, audit, reg, resolve, keys, solan
       if (solanaBlockhash != null) { try { solanaKey(String(solanaBlockhash)) } catch { throw new HttpError(400, 'invalid_blockhash', 'solanaBlockhash must be a base58 Solana blockhash') } }
       if (ip && store.hit('settle:' + ip, 3600) > 6) throw new HttpError(429, 'rate_limited', 'Too many settlements from this address; try again later')
       if (store.hit('settle-day', 86400) > 60) throw new HttpError(429, 'rate_limited', 'Daily settlement budget reached')
-      const units = BigInt(inv.amount)
-      if (units > MIRROR.maxUnits) throw new HttpError(400, 'settlement_limit', `Test settlements mirror at most ${MIRROR.maxUnits} smallest units`)
       const g = await gates(inv)
       if (!g.ok) {
         const failed = g.checks.filter(c => !c.pass)
         const entry = await audit.append('settlement.blocked', {invoice: invoiceId, failed: failed.map(c => c.id)})
         throw new HttpError(403, 'settlement_gate_' + failed[0].id, failed[0].label, {checks: g.checks, audit: entry.seq})
       }
+      // Every gate held: price the invoice now. No quote, no settlement.
+      const q = await quote(inv)
+      if (BigInt(q.microUsd) > MAX_SETTLEMENT_MICRO_USD) throw new HttpError(400, 'settlement_limit', `Test settlements carry at most ${MAX_SETTLEMENT_MICRO_USD / 1_000_000n} USD of value`)
+      const dallopay = await catalog(['base:usdc', 'solana:sol'])
       const id = 'DS-' + crypto.randomUUID()
       // Claim the invoice before any leg is signed: one settlement per payment.
       try { store.sql.all('INSERT INTO settlements(id,invoice,status,receipt,created) VALUES (?,?,?,?,?)', id, invoiceId, 'SETTLING', '{}', nowSeconds()) }
@@ -139,7 +141,7 @@ export function createSettlement({store, chain, audit, reg, resolve, keys, solan
       const legs = []
       for (const kind of chains) {
         if (!settlementKeys[kind]) continue
-        try { legs.push(kind === 'solana' ? await solanaLeg(memo, units, solanaBlockhash ? String(solanaBlockhash) : null) : await baseLeg(memo, units)) }
+        try { legs.push(kind === 'solana' ? await solanaLeg(memo, BigInt(q.lamports), solanaBlockhash ? String(solanaBlockhash) : null) : await baseLeg(memo, BigInt(q.microUsd))) }
         catch (error) { legs.push({chain: kind === 'solana' ? 'Solana devnet' : 'Base Sepolia', status: 'error', error: error.message}) }
       }
       const status = legs.some(l => l.status === 'settled') ? 'SETTLED' : legs.some(l => l.status === 'signed_for_relay') ? 'SIGNED_FOR_RELAY'
@@ -153,7 +155,8 @@ export function createSettlement({store, chain, audit, reg, resolve, keys, solan
           buyerAgent: {agentId: g.buyer.tokenId, badge: g.buyer.badge, account: inv.payer}, zk: {session: g.zk.id, statement: 'age >= 18', auditAnchorTx: g.zk.audit_anchor_tx, explorerUrl: txUrl(g.zk.audit_anchor_tx)},
           cis8: Object.fromEntries(Object.entries(g.links).map(([k, l]) => [k, {namespace: l.key.namespace, publicKeyHex: l.key.public_key_hex, owner: l.owner, linked: l.linked, registry: TESTNET.cis8.text}]))},
         gates: g.checks.map(({id: cid, pass, detail}) => ({id: cid, pass, detail})),
-        mirror: MIRROR.rule,
+        quote: q,
+        dallopay: {note: 'each destination names the asset of DalloPay\u2019s production catalog it stands for on a test network (tDUSD for base:usdc, devnet SOL for solana:sol)', ...dallopay},
         destinations: legs
       }
       const attestation = signStatement(keys, receipt)
@@ -181,8 +184,9 @@ export function createSettlement({store, chain, audit, reg, resolve, keys, solan
           try { read = await solana.readTransfer(l.txHash) } catch (e) { legs.push({chain: l.chain, txHash: l.txHash, onChain: null, note: 'this server could not reach a Solana devnet node (' + e.message.slice(0, 120) + '); read it from your side: scripts/verify.mjs'}); continue }
           legs.push({chain: l.chain, txHash: l.txHash, onChain: !!read, matches: !!read && read.success && read.to === l.address && read.lamports === l.amount && read.memo === l.memo, readBack: read})
         } else if (l.status === 'settled' && l.network === BASE_SEPOLIA.caip2) {
-          const read = await evm.readTransfer(l.txHash)
-          legs.push({chain: l.chain, txHash: l.txHash, onChain: !!read, matches: !!read && read.success && read.to?.toLowerCase() === l.address.toLowerCase() && read.value === l.amount && read.memo === l.memo, readBack: read})
+          const read = await aa.readSettlement(l.txHash, l.token)
+          legs.push({chain: l.chain, txHash: l.txHash, onChain: !!read, matches: !!read?.event && read.success && read.merchant.toLowerCase() === l.address.toLowerCase() && read.amount === l.amount && read.memo === l.memo,
+            memoUsedOnce: await aa.isSettled(l.token, l.memo), readBack: read})
         } else legs.push({chain: l.chain, status: l.status, onChain: false, note: l.reason ?? l.error ?? null})
       }
       const src = await chain.status(s.receipt.source.txHash)

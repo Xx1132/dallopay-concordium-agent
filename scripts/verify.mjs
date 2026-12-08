@@ -15,6 +15,7 @@ const WP = 'https://wallet-proxy.testnet.concordium.com'
 const REGISTRY = 'https://agent-registry-mcp.concordium.com/mcp'
 const SOLANA = 'https://api.devnet.solana.com'
 const BASE_SEPOLIA = 'https://sepolia.base.org'
+const SETTLEMENT_TOPIC = '0x943f47566e78fb05e96d67b56b16d7230bbce3df7f65bc31c84f5218af853c3a' // keccak256("Settlement(address,bytes32,uint256,string)")
 let failures = 0
 const ok = (pass, label, detail = '') => { if (!pass) failures++; console.log(`${pass ? '✓' : '✗'} ${label}${detail ? '  (' + detail + ')' : ''}`) }
 const get = async (url, init) => { const r = await fetch(url, {...init, signal: AbortSignal.timeout(25000)}); if (!r.ok) throw Error(`${url} -> HTTP ${r.status}`); return r.json() }
@@ -91,6 +92,13 @@ async function settlement(id) {
     const owner = reg?.owner_account ?? reg?.owner ?? reg?.account
     ok(!!owner && owner === agent.owner_account, `CIS-8 binds the ${kind} payout key to the seller's badge owner (official registry)`, String(owner).slice(0, 10) + '…')
   }
+  if (rc.dallopay?.catalog) {
+    const cat = await get(rc.dallopay.catalog).catch(() => null)
+    for (const leg of rc.destinations.filter(l => l.dallopayAssetId)) {
+      const a = cat?.data?.assets?.find(x => x.assetId === leg.dallopayAssetId)
+      ok(!!a && a.decimals === (leg.asset === 'tDUSD' ? 6 : 9), `${leg.chain} leg stands for ${leg.dallopayAssetId}, an asset in DalloPay's production catalog (dallopay.com), same decimals`)
+    }
+  }
   for (const leg of rc.destinations) {
     const relayed = leg.status === 'signed_for_relay' && leg.network.startsWith('solana')
     if (leg.status !== 'settled' && !relayed) { console.log(`- ${leg.chain}: ${leg.status}${leg.reason ? ' — ' + leg.reason : ''}`); continue }
@@ -105,9 +113,15 @@ async function settlement(id) {
       if (relayed) ok(leg.from === keys.settlementTreasury.solanaDevnet, 'It was signed by DalloPay’s published settlement treasury key')
       ok(String(memo).includes(rc.source.txHash), 'Its memo names the Concordium payment')
     } else {
-      const [t, r] = await Promise.all([rpc(BASE_SEPOLIA, 'eth_getTransactionByHash', [leg.txHash]), rpc(BASE_SEPOLIA, 'eth_getTransactionReceipt', [leg.txHash])])
-      ok(!!t && r?.status === '0x1' && t.to?.toLowerCase() === leg.address.toLowerCase() && BigInt(t.value).toString() === leg.amount && Buffer.from(t.input.slice(2), 'hex').toString() === leg.memo,
-        'Base Sepolia transfer succeeded to the CIS-8-bound address, amount and memo match', leg.txHash.slice(0, 16) + '…')
+      // Base Sepolia: the token's Settlement(merchant, memoHash, amount, memo) event in that transaction.
+      const r = await rpc(BASE_SEPOLIA, 'eth_getTransactionReceipt', [leg.txHash])
+      const log = (r?.logs ?? []).find(l => l.address.toLowerCase() === leg.token.toLowerCase() && l.topics[0] === SETTLEMENT_TOPIC)
+      const data = log ? log.data.slice(2) : '', len = log ? parseInt(data.slice(128, 192), 16) : 0
+      const ev = log && {merchant: '0x' + log.topics[1].slice(26), amount: BigInt('0x' + data.slice(0, 64)).toString(), memo: Buffer.from(data.slice(192, 192 + len * 2), 'hex').toString()}
+      ok(r?.status === '0x1' && !!ev && ev.merchant === leg.address.toLowerCase() && ev.amount === leg.amount && ev.memo === leg.memo,
+        'Base Sepolia settlement transaction succeeded: tDUSD credited to the CIS-8-bound address, amount and memo match', leg.txHash.slice(0, 18) + '\u2026')
+      ok(!!ev && ev.memo.includes(rc.source.txHash), 'Its memo names the Concordium payment')
+      if (rc.quote) ok(leg.amount === rc.quote.microUsd, 'The settled amount is the quoted USD value of the invoice', `$${rc.quote.usdValue}`)
     }
   }
 }

@@ -3,7 +3,8 @@
 // one slide per landscape page (docs/pitch-deck.pdf is printed from this page).
 const TX = 'https://ccdexplorer.io/testnet/transaction/'
 // Transactions of December 8, 2026 (README "Cross-chain, ecosystem and post-quantum").
-const SETTLE = {source: '7d004ef52c08022e9d16de4b5350d641fdc752d2f5d41e1dc10fcb6ca1f3e4d6', zk: 'eae5eafe3e44cfdc0ae88563521887a0b8e66615550f087b64613c01e140a8ef'}
+const SETTLE = {source: '9f7985983563c9d04444ab6d2148d27934e917b0199129bcd14e02b6eadf233f', zk: '531fbd0fffe36025845faf70b8759e97047e303f68c740533e74bd05e45df30e', base: '0xdf4f43447a21cd364fe9ac783ba46867992534e33b57a2da4408b62b6d667ff4', token: '0x3b00e7e43ab26a6a6d3e1425dcc5a5f2fbdc428a'}
+const base = (hash, label) => `<a href="https://sepolia.basescan.org/tx/${hash}">${label} <code>${hash.slice(0, 10)}…</code></a>`
 const PQ = {key: 'ecd22d601ae361c59608fba5e0e6fce240827de64d35b72caafa58531d883b35', anchor: '41bfe3e7bf0a30c0d5431f22bfa1722bb1a6ec4e8ae27effc5f2b76b54887926'}
 const INTEROP = {cleartopay: '6b5f7841a95a8acebb9a9ffd76d4ce3679249d4c77360a419eb81a924d9a4447', mainsmarker: '65c58e26195e6399bea6b3d34c5c2d160ee7ee5cadfdc1bd5308ac48b32845bc', oraclescout: 'fef1723a32d0e2247e90bbe0eb89ac7fdac30bd09c23fb12c956712344642e79'}
 const tx = (hash, label) => `<a href="${TX}${hash}">${label} <code>${hash.slice(0, 8)}…</code></a>`
@@ -28,10 +29,10 @@ export function renderDeck({publicUrl}) {
         <li><b>Payer signs</b><span>a V1 transaction as <i>sender only</i>; buyer mandate checked before signing</span></li>
         <li><b>Facilitator</b><span>official @x402/concordium rules, guard again, adds the sponsor signature, submits, waits for finality</span></li>
         <li><b>Cross-check</b><span>wallet-proxy and the node's TokenTransfer event must agree on sender, recipient, amount, token</span></li>
-        <li><b>Settle cross-chain</b><span>both badges, the buyer's ZK 18+ proof and CIS-8 re-checked; the agent signs the Solana / Base transfer, memo = Concordium tx; ML-DSA-65 receipt</span></li>
+        <li><b>Settle cross-chain</b><span>badges, ZK proof and CIS-8 re-checked; live quote; real Base Sepolia settlement, memo = Concordium tx; ML-DSA-65 receipt</span></li>
       </ol>
-      <div class="cols"><div class="card"><h3>Refused before any transaction</h3><p>payTo ≠ badge owner → 403 · revoked badge → 403 · foreign registry → 403 · ≥ 100 CCD without ZK proof → 403 · replayed or tampered signature → nothing submitted · settlement without the buyer's ZK proof or badge → 403, nothing sent</p></div>
-      <div class="card"><h3>On chain</h3><p>${tx('3b068e1ed058d886f47f8f969fcb255a0a5a046dcba86faa3e40db93f3109f60', '0.01 CCD, payer fee 0')}<br>${tx('08b72311a9924b4fd29237325f9a8f9352d9f61b075ae6fa81db48c9fa65f8c9', '0.5 EUDemo (PLT), payer fee 0')}<br>${tx(SETTLE.source, 'paid by #1981 after a ZK proof, then settled cross-chain')}</p><p class="muted">One click on the live demo runs the whole chain.</p></div></div>`},
+      <div class="cols"><div class="card"><h3>Refused before any transaction</h3><p>payTo ≠ badge owner → 403 · revoked badge → 403 · foreign registry → 403 · ≥ 100 CCD without ZK proof → 403 · replayed or tampered signature → nothing submitted · settlement without ZK proof or buyer badge → 403</p></div>
+      <div class="card"><h3>On chain</h3><p>${tx('3b068e1ed058d886f47f8f969fcb255a0a5a046dcba86faa3e40db93f3109f60', '0.01 CCD, payer fee 0')}<br>${tx('08b72311a9924b4fd29237325f9a8f9352d9f61b075ae6fa81db48c9fa65f8c9', '0.5 EUDemo (PLT), payer fee 0')}<br>${tx(SETTLE.source, '0.25 EUDemo by #1981 after a ZK proof')}<br>${base(SETTLE.base, '→ settled on Base Sepolia at a live quote')}</p><p class="muted">One click on the live demo. The Base contract settles a payment once; source verified.</p></div></div>`},
     {kicker: '3 · Registry and the ecosystem', title: 'CIS-8004 and CIS-8, and a guard that works on other teams’ agents too', body: `
       <div class="cols"><div class="card"><h3>CIS-8004 badge #1776</h3><p>Resolved live through Concordium's hosted Agent Registry MCP and indexer on every check; the agent card is fetched and re-hashed. The official <code>badge-check</code> reports every check true.</p><p>${tx('d4ef4d3ee919e81fe22d76901602294452fc54488ea50bca84986fb6c3194bf0', 'setAgentURI → deployed card')}</p></div>
       <div class="card"><h3>CIS-8 External Key Registry &lt;12801,0&gt;</h3><p>DalloPay's Base (secp256k1) and Solana (ed25519) settlement keys are registered under the badge owner; <code>owner_of_key</code> must return that owner before DalloPay settles off-Concordium.</p><p>${tx('d8f3adf3cb531c6a10d12abb36ba6af1e36597ca37a9e2ef6ae013dd7958a0ec', 'Base key')}<br>${tx('af61780b8ae146fb3c3820515c5c9b69f6c0c160fc86a45f621bb8fa256e6ced', 'Solana key')}</p></div>
@@ -42,9 +43,10 @@ export function renderDeck({publicUrl}) {
       <div class="card"><h3>Human oversight (Art. 14)</h3><p>An operator kill switch stops invoices, signatures, settlement and fee sponsoring at once; halt, refusals and resume are in the anchored log.</p><p>${tx('ff074da90b9c22782cab573eafd775b6d44c1fac1473987c0583b27426ee7cda', 'kill-switch drill anchored')}</p></div></div>`},
     {kicker: '5 · Evidence', title: 'What a judge can re-check, not what we claim', body: `
       <div class="cols"><div class="card"><h3>In one agent</h3><ul class="checks">
-        <li>x402 v2 + V1 sponsored tx, in CCD <b>and a PLT</b> (EUDemo)</li><li>Guard before any transaction exists</li><li><b>Identity-gated cross-chain settlement</b> to CIS-8-bound wallets</li><li>ZK 18+ gate, proof verified on chain</li><li>Audit log anchored, <b>ML-DSA-65 signed</b></li><li>Agents check <b>each other’s</b> badge (#1776 ↔ #1981)</li><li>Guard on <b>10 other teams'</b> sellers: 3 paid, 6 refused</li><li>Operator kill switch · pay from any wallet</li><li>61 tests incl. 10 attacks, CI + live smoke every 6 h</li><li><b>Verify in ~10 s, no install:</b> <code>curl -s …/scripts/verify.mjs | node --input-type=module -</code></li></ul></div>
+        <li>x402 v2 + V1 sponsored tx, in CCD <b>and a PLT</b> (EUDemo)</li><li>Guard before any transaction exists</li><li><b>Identity-gated cross-chain settlement</b>: real Base Sepolia tx at a live quote, no funds needed</li><li>ZK 18+ gate, proof verified on chain</li><li>Audit log anchored, <b>ML-DSA-65 signed</b></li><li>Agents check <b>each other’s</b> badge (#1776 ↔ #1981)</li><li>Guard on <b>10 other teams'</b> sellers: 3 paid, 6 refused</li><li>Operator kill switch · pay from any wallet</li><li>61 tests incl. 10 attacks, CI + live smoke every 6 h</li><li><b>Verify in ~10 s, no install:</b> <code>curl -s …/scripts/verify.mjs | node --input-type=module -</code></li></ul></div>
       <div class="card"><h3>Testnet transactions</h3><p class="txs">
-        ${tx(SETTLE.source, 'payment then cross-chain settlement')}<br>
+        ${tx(SETTLE.source, 'payment (EUDemo) before settlement')}<br>
+        ${base(SETTLE.base, 'its settlement on Base Sepolia')}<br>
         ${tx(SETTLE.zk, 'ZK 18+ result for that settlement')}<br>
         ${tx(PQ.key, 'ML-DSA-65 key pinned on chain')}<br>
         ${tx(INTEROP.mainsmarker, 'paid another team: MainsMarker')}<br>
@@ -60,7 +62,7 @@ export function renderDeck({publicUrl}) {
         <li><b>Network profile</b> mainnet genesis, CIS-8004 / CIS-8 addresses and hosted registry, pinned and checked at start</li>
         <li><b>Sponsor operations</b> treasury-funded facilitator, per-merchant fee budgets, sponsor key in HSM/KMS, kill switch wired to alerting</li>
         <li><b>Merchants</b> mainnet identities, badges and CIS-8 links for real Base and Solana payout wallets; no settlement without an active link</li>
-        <li><b>Stablecoins</b> PLT stablecoins through the same sponsored tokenUpdate path already used for EUDemo; cross-chain legs in USDC on Base / Solana from DalloPay's treasury, at a quoted rate instead of the test mirror</li>
+        <li><b>Stablecoins</b> PLT stablecoins through the same sponsored tokenUpdate path already used for EUDemo; the Base leg's test dollar becomes USDC from DalloPay's treasury, at the same kind of quote</li>
         <li><b>Identity</b> Concordium ID app for holders, per-merchant Verify &amp; Access policies (age, residence)</li>
         <li><b>Records</b> durable audit storage with retention, anchored on a schedule and after each settlement</li>
       </ol>

@@ -1,0 +1,359 @@
+{
+ "contract": "DalloTestSettlementDollar",
+ "compiler": "0.8.30+commit.73712a01.Emscripten.clang",
+ "settings": {
+  "optimizer": {
+   "enabled": true,
+   "runs": 200
+  },
+  "evmVersion": "paris"
+ },
+ "abi": [
+  {
+   "inputs": [
+    {
+     "internalType": "address",
+     "name": "treasury_",
+     "type": "address"
+    }
+   ],
+   "stateMutability": "nonpayable",
+   "type": "constructor"
+  },
+  {
+   "inputs": [],
+   "name": "AlreadySettled",
+   "type": "error"
+  },
+  {
+   "inputs": [],
+   "name": "InsufficientAllowance",
+   "type": "error"
+  },
+  {
+   "inputs": [],
+   "name": "InsufficientBalance",
+   "type": "error"
+  },
+  {
+   "inputs": [],
+   "name": "OnlyTreasury",
+   "type": "error"
+  },
+  {
+   "inputs": [],
+   "name": "ZeroMerchant",
+   "type": "error"
+  },
+  {
+   "anonymous": false,
+   "inputs": [
+    {
+     "indexed": true,
+     "internalType": "address",
+     "name": "owner",
+     "type": "address"
+    },
+    {
+     "indexed": true,
+     "internalType": "address",
+     "name": "spender",
+     "type": "address"
+    },
+    {
+     "indexed": false,
+     "internalType": "uint256",
+     "name": "value",
+     "type": "uint256"
+    }
+   ],
+   "name": "Approval",
+   "type": "event"
+  },
+  {
+   "anonymous": false,
+   "inputs": [
+    {
+     "indexed": true,
+     "internalType": "address",
+     "name": "merchant",
+     "type": "address"
+    },
+    {
+     "indexed": true,
+     "internalType": "bytes32",
+     "name": "memoHash",
+     "type": "bytes32"
+    },
+    {
+     "indexed": false,
+     "internalType": "uint256",
+     "name": "amount",
+     "type": "uint256"
+    },
+    {
+     "indexed": false,
+     "internalType": "string",
+     "name": "memo",
+     "type": "string"
+    }
+   ],
+   "name": "Settlement",
+   "type": "event"
+  },
+  {
+   "anonymous": false,
+   "inputs": [
+    {
+     "indexed": true,
+     "internalType": "address",
+     "name": "from",
+     "type": "address"
+    },
+    {
+     "indexed": true,
+     "internalType": "address",
+     "name": "to",
+     "type": "address"
+    },
+    {
+     "indexed": false,
+     "internalType": "uint256",
+     "name": "value",
+     "type": "uint256"
+    }
+   ],
+   "name": "Transfer",
+   "type": "event"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "address",
+     "name": "",
+     "type": "address"
+    },
+    {
+     "internalType": "address",
+     "name": "",
+     "type": "address"
+    }
+   ],
+   "name": "allowance",
+   "outputs": [
+    {
+     "internalType": "uint256",
+     "name": "",
+     "type": "uint256"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "address",
+     "name": "spender",
+     "type": "address"
+    },
+    {
+     "internalType": "uint256",
+     "name": "value",
+     "type": "uint256"
+    }
+   ],
+   "name": "approve",
+   "outputs": [
+    {
+     "internalType": "bool",
+     "name": "",
+     "type": "bool"
+    }
+   ],
+   "stateMutability": "nonpayable",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "address",
+     "name": "",
+     "type": "address"
+    }
+   ],
+   "name": "balanceOf",
+   "outputs": [
+    {
+     "internalType": "uint256",
+     "name": "",
+     "type": "uint256"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "decimals",
+   "outputs": [
+    {
+     "internalType": "uint8",
+     "name": "",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "name",
+   "outputs": [
+    {
+     "internalType": "string",
+     "name": "",
+     "type": "string"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "address",
+     "name": "merchant",
+     "type": "address"
+    },
+    {
+     "internalType": "uint256",
+     "name": "amount",
+     "type": "uint256"
+    },
+    {
+     "internalType": "string",
+     "name": "memo",
+     "type": "string"
+    }
+   ],
+   "name": "settle",
+   "outputs": [],
+   "stateMutability": "nonpayable",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "bytes32",
+     "name": "",
+     "type": "bytes32"
+    }
+   ],
+   "name": "settled",
+   "outputs": [
+    {
+     "internalType": "bool",
+     "name": "",
+     "type": "bool"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "symbol",
+   "outputs": [
+    {
+     "internalType": "string",
+     "name": "",
+     "type": "string"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "totalSupply",
+   "outputs": [
+    {
+     "internalType": "uint256",
+     "name": "",
+     "type": "uint256"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "address",
+     "name": "to",
+     "type": "address"
+    },
+    {
+     "internalType": "uint256",
+     "name": "value",
+     "type": "uint256"
+    }
+   ],
+   "name": "transfer",
+   "outputs": [
+    {
+     "internalType": "bool",
+     "name": "",
+     "type": "bool"
+    }
+   ],
+   "stateMutability": "nonpayable",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "address",
+     "name": "from",
+     "type": "address"
+    },
+    {
+     "internalType": "address",
+     "name": "to",
+     "type": "address"
+    },
+    {
+     "internalType": "uint256",
+     "name": "value",
+     "type": "uint256"
+    }
+   ],
+   "name": "transferFrom",
+   "outputs": [
+    {
+     "internalType": "bool",
+     "name": "",
+     "type": "bool"
+    }
+   ],
+   "stateMutability": "nonpayable",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "treasury",
+   "outputs": [
+    {
+     "internalType": "address",
+     "name": "",
+     "type": "address"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  }
+ ],
+ "bytecode": "0x60a0604052348015600f57600080fd5b5060405161091f38038061091f833981016040819052602c91603c565b6001600160a01b0316608052606a565b600060208284031215604d57600080fd5b81516001600160a01b0381168114606357600080fd5b9392505050565b60805161089361008c60003960008181610177015261037601526108936000f3fe608060405234801561001057600080fd5b50600436106100b45760003560e01c806370a082311161007157806370a08231146101b157806395d89b41146101d15780639b8a3f8a146101f5578063a9059cbb1461020a578063d945af1d1461021d578063dd62ed3e1461024057600080fd5b806306fdde03146100b9578063095ea7b31461010b57806318160ddd1461012e57806323b872dd14610145578063313ce5671461015857806361d027b314610172575b600080fd5b6100f56040518060400160405280601f81526020017f44616c6c6f506179205465737420536574746c656d656e7420446f6c6c61720081525081565b6040516101029190610612565b60405180910390f35b61011e61011936600461067c565b61026b565b6040519015158152602001610102565b61013760005481565b604051908152602001610102565b61011e6101533660046106a6565b6102d8565b610160600681565b60405160ff9091168152602001610102565b6101997f000000000000000000000000000000000000000000000000000000000000000081565b6040516001600160a01b039091168152602001610102565b6101376101bf3660046106e3565b60016020526000908152604090205481565b6100f5604051806040016040528060058152602001641d111554d160da1b81525081565b610208610203366004610705565b61036b565b005b61011e61021836600461067c565b610515565b61011e61022b36600461078f565b60036020526000908152604090205460ff1681565b61013761024e3660046107a8565b600260209081526000928352604080842090915290825290205481565b3360008181526002602090815260408083206001600160a01b038716808552925280832085905551919290917f8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3b925906102c69086815260200190565b60405180910390a35060015b92915050565b6001600160a01b038316600090815260026020908152604080832033845290915281205460001981146103555782811015610326576040516313be252b60e01b815260040160405180910390fd5b61033083826107f1565b6001600160a01b03861660009081526002602090815260408083203384529091529020555b61036085858561052b565b506001949350505050565b336001600160a01b037f000000000000000000000000000000000000000000000000000000000000000016146103b457604051632298d39d60e11b815260040160405180910390fd5b6001600160a01b0384166103db5760405163e8be0ba160e01b815260040160405180910390fd5b600082826040516103ed929190610804565b604080519182900390912060008181526003602052919091205490915060ff161561042a5760405162560ff960e81b815260040160405180910390fd5b6000818152600360205260408120805460ff1916600117905580548591908190610455908490610814565b90915550506001600160a01b03851660009081526001602052604081208054869290610482908490610814565b90915550506040518481526001600160a01b038616906000907fddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef9060200160405180910390a380856001600160a01b03167f943f47566e78fb05e96d67b56b16d7230bbce3df7f65bc31c84f5218af853c3a86868660405161050693929190610827565b60405180910390a35050505050565b600061052233848461052b565b50600192915050565b6001600160a01b03831660009081526001602052604090205481111561056457604051631e9acf1760e31b815260040160405180910390fd5b6001600160a01b0383166000908152600160205260408120805483929061058c9084906107f1565b90915550506001600160a01b038216600090815260016020526040812080548392906105b9908490610814565b92505081905550816001600160a01b0316836001600160a01b03167fddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef8360405161060591815260200190565b60405180910390a3505050565b602081526000825180602084015260005b818110156106405760208186018101516040868401015201610623565b506000604082850101526040601f19601f83011684010191505092915050565b80356001600160a01b038116811461067757600080fd5b919050565b6000806040838503121561068f57600080fd5b61069883610660565b946020939093013593505050565b6000806000606084860312156106bb57600080fd5b6106c484610660565b92506106d260208501610660565b929592945050506040919091013590565b6000602082840312156106f557600080fd5b6106fe82610660565b9392505050565b6000806000806060858703121561071b57600080fd5b61072485610660565b935060208501359250604085013567ffffffffffffffff81111561074757600080fd5b8501601f8101871361075857600080fd5b803567ffffffffffffffff81111561076f57600080fd5b87602082840101111561078157600080fd5b949793965060200194505050565b6000602082840312156107a157600080fd5b5035919050565b600080604083850312156107bb57600080fd5b6107c483610660565b91506107d260208401610660565b90509250929050565b634e487b7160e01b600052601160045260246000fd5b818103818111156102d2576102d26107db565b8183823760009101908152919050565b808201808211156102d2576102d26107db565b83815260406020820152816040820152818360608301376000818301606090810191909152601f909201601f191601019291505056fea2646970667358221220ad9bc9b60e17e35f15ea95f48501267da0b2f49ffda4d44942268ed0c9503c8b64736f6c634300081e0033",
+ "metadata": "{\"compiler\":{\"version\":\"0.8.30+commit.73712a01\"},\"language\":\"Solidity\",\"output\":{\"abi\":[{\"inputs\":[{\"internalType\":\"address\",\"name\":\"treasury_\",\"type\":\"address\"}],\"stateMutability\":\"nonpayable\",\"type\":\"constructor\"},{\"inputs\":[],\"name\":\"AlreadySettled\",\"type\":\"error\"},{\"inputs\":[],\"name\":\"InsufficientAllowance\",\"type\":\"error\"},{\"inputs\":[],\"name\":\"InsufficientBalance\",\"type\":\"error\"},{\"inputs\":[],\"name\":\"OnlyTreasury\",\"type\":\"error\"},{\"inputs\":[],\"name\":\"ZeroMerchant\",\"type\":\"error\"},{\"anonymous\":false,\"inputs\":[{\"indexed\":true,\"internalType\":\"address\",\"name\":\"owner\",\"type\":\"address\"},{\"indexed\":true,\"internalType\":\"address\",\"name\":\"spender\",\"type\":\"address\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"value\",\"type\":\"uint256\"}],\"name\":\"Approval\",\"type\":\"event\"},{\"anonymous\":false,\"inputs\":[{\"indexed\":true,\"internalType\":\"address\",\"name\":\"merchant\",\"type\":\"address\"},{\"indexed\":true,\"internalType\":\"bytes32\",\"name\":\"memoHash\",\"type\":\"bytes32\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"amount\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"string\",\"name\":\"memo\",\"type\":\"string\"}],\"name\":\"Settlement\",\"type\":\"event\"},{\"anonymous\":false,\"inputs\":[{\"indexed\":true,\"internalType\":\"address\",\"name\":\"from\",\"type\":\"address\"},{\"indexed\":true,\"internalType\":\"address\",\"name\":\"to\",\"type\":\"address\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"value\",\"type\":\"uint256\"}],\"name\":\"Transfer\",\"type\":\"event\"},{\"inputs\":[{\"internalType\":\"address\",\"name\":\"\",\"type\":\"address\"},{\"internalType\":\"address\",\"name\":\"\",\"type\":\"address\"}],\"name\":\"allowance\",\"outputs\":[{\"internalType\":\"uint256\",\"name\":\"\",\"type\":\"uint256\"}],\"stateMutability\":\"view\",\"type\":\"function\"},{\"inputs\":[{\"internalType\":\"address\",\"name\":\"spender\",\"type\":\"address\"},{\"internalType\":\"uint256\",\"name\":\"value\",\"type\":\"uint256\"}],\"name\":\"approve\",\"outputs\":[{\"internalType\":\"bool\",\"name\":\"\",\"type\":\"bool\"}],\"stateMutability\":\"nonpayable\",\"type\":\"function\"},{\"inputs\":[{\"internalType\":\"address\",\"name\":\"\",\"type\":\"address\"}],\"name\":\"balanceOf\",\"outputs\":[{\"internalType\":\"uint256\",\"name\":\"\",\"type\":\"uint256\"}],\"stateMutability\":\"view\",\"type\":\"function\"},{\"inputs\":[],\"name\":\"decimals\",\"outputs\":[{\"internalType\":\"uint8\",\"name\":\"\",\"type\":\"uint8\"}],\"stateMutability\":\"view\",\"type\":\"function\"},{\"inputs\":[],\"name\":\"name\",\"outputs\":[{\"internalType\":\"string\",\"name\":\"\",\"type\":\"string\"}],\"stateMutability\":\"view\",\"type\":\"function\"},{\"inputs\":[{\"internalType\":\"address\",\"name\":\"merchant\",\"type\":\"address\"},{\"internalType\":\"uint256\",\"name\":\"amount\",\"type\":\"uint256\"},{\"internalType\":\"string\",\"name\":\"memo\",\"type\":\"string\"}],\"name\":\"settle\",\"outputs\":[],\"stateMutability\":\"nonpayable\",\"type\":\"function\"},{\"inputs\":[{\"internalType\":\"bytes32\",\"name\":\"\",\"type\":\"bytes32\"}],\"name\":\"settled\",\"outputs\":[{\"internalType\":\"bool\",\"name\":\"\",\"type\":\"bool\"}],\"stateMutability\":\"view\",\"type\":\"function\"},{\"inputs\":[],\"name\":\"symbol\",\"outputs\":[{\"internalType\":\"string\",\"name\":\"\",\"type\":\"string\"}],\"stateMutability\":\"view\",\"type\":\"function\"},{\"inputs\":[],\"name\":\"totalSupply\",\"outputs\":[{\"internalType\":\"uint256\",\"name\":\"\",\"type\":\"uint256\"}],\"stateMutability\":\"view\",\"type\":\"function\"},{\"inputs\":[{\"internalType\":\"address\",\"name\":\"to\",\"type\":\"address\"},{\"internalType\":\"uint256\",\"name\":\"value\",\"type\":\"uint256\"}],\"name\":\"transfer\",\"outputs\":[{\"internalType\":\"bool\",\"name\":\"\",\"type\":\"bool\"}],\"stateMutability\":\"nonpayable\",\"type\":\"function\"},{\"inputs\":[{\"internalType\":\"address\",\"name\":\"from\",\"type\":\"address\"},{\"internalType\":\"address\",\"name\":\"to\",\"type\":\"address\"},{\"internalType\":\"uint256\",\"name\":\"value\",\"type\":\"uint256\"}],\"name\":\"transferFrom\",\"outputs\":[{\"internalType\":\"bool\",\"name\":\"\",\"type\":\"bool\"}],\"stateMutability\":\"nonpayable\",\"type\":\"function\"},{\"inputs\":[],\"name\":\"treasury\",\"outputs\":[{\"internalType\":\"address\",\"name\":\"\",\"type\":\"address\"}],\"stateMutability\":\"view\",\"type\":\"function\"}],\"devdoc\":{\"kind\":\"dev\",\"methods\":{},\"title\":\"DalloPay Test Settlement Dollar (tDUSD)\",\"version\":1},\"userdoc\":{\"kind\":\"user\",\"methods\":{\"settle(address,uint256,string)\":{\"notice\":\"Credit `amount` tDUSD to `merchant` for the payment named in `memo`. Once per memo.\"},\"settled(bytes32)\":{\"notice\":\"keccak256(memo) => already settled\"},\"treasury()\":{\"notice\":\"The only account that may settle (DalloPay's ERC-4337 settlement treasury).\"}},\"notice\":\"A Base Sepolia test token with no value. It exists so the DalloPay Trusted Payment Agent can settle a Concordium payment on Base with a real transaction: only DalloPay's settlement treasury account can create tDUSD, only inside settle(), and each settlement memo (which names the Concordium transaction) can be used once. So the chain itself refuses a second settlement of the same payment.\",\"version\":1}},\"settings\":{\"compilationTarget\":{\"DalloTestSettlementDollar.sol\":\"DalloTestSettlementDollar\"},\"evmVersion\":\"paris\",\"libraries\":{},\"metadata\":{\"bytecodeHash\":\"ipfs\"},\"optimizer\":{\"enabled\":true,\"runs\":200},\"remappings\":[]},\"sources\":{\"DalloTestSettlementDollar.sol\":{\"keccak256\":\"0xe011ec7e6d3bc8bb5807648b00cef47aa03d9040739b06043a6dc3f7f8283f3e\",\"license\":\"MIT\",\"urls\":[\"bzz-raw://6b466105116225b41f1a33d2e8fa0afcc9f877430150f07994190ac3ecf718b7\",\"dweb:/ipfs/QmZoJ3N9WGUzaNztwfzDVpb7puGYHomnVAYbRe4YcnyE22\"]}},\"version\":1}"
+}
