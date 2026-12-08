@@ -9,9 +9,9 @@
 | --- | :-: | --- | :-: | --- |
 | x402 invoice · HTTP 402 | | badge · ZK 18+ · 0 CCD fee · replays refused | | Base + Solana, only to badge-bound wallets |
 
-[![Watch the 90-second demo](docs/screenshots/video-poster.jpg)](https://drive.google.com/file/d/1usC88gUsNXpFpFUxsFARDMGuV9-LEJGz/view?usp=sharing)
+[![Watch the 2-minute demo](docs/screenshots/video-poster.jpg)](https://drive.google.com/file/d/1usC88gUsNXpFpFUxsFARDMGuV9-LEJGz/view?usp=sharing)
 
-**▶ [Demo video, 90 s](https://drive.google.com/file/d/1usC88gUsNXpFpFUxsFARDMGuV9-LEJGz/view?usp=sharing)** ([repo copy](docs/demo-video.mp4), [subtitles](docs/demo-video.srt)) · **[Live demo](https://dallopay-concordium-agent.nanna5934.workers.dev)** · **[Pitch deck](https://dallopay-concordium-agent.nanna5934.workers.dev/deck)** ([PDF](docs/pitch-deck.pdf)) · [Threat model](docs/THREAT_MODEL.md) · [`/openapi.json`](https://dallopay-concordium-agent.nanna5934.workers.dev/openapi.json)
+**▶ [Demo video, 1 min 51 s](https://drive.google.com/file/d/1usC88gUsNXpFpFUxsFARDMGuV9-LEJGz/view?usp=sharing)** ([repo copy](docs/demo-video.mp4), [subtitles](docs/demo-video.srt)) · **[Live demo](https://dallopay-concordium-agent.nanna5934.workers.dev)** · **[Pitch deck](https://dallopay-concordium-agent.nanna5934.workers.dev/deck)** ([PDF](docs/pitch-deck.pdf)) · [Threat model](docs/THREAT_MODEL.md) · [`/openapi.json`](https://dallopay-concordium-agent.nanna5934.workers.dev/openapi.json)
 
 [![ci](https://github.com/Xx1132/dallopay-concordium-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/Xx1132/dallopay-concordium-agent/actions/workflows/ci.yml)
 ![network: testnet only](https://img.shields.io/badge/network-testnet%20only-f59e0b)

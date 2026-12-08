@@ -1,47 +1,47 @@
 1
-00:00:00,000 --> 00:00:04,200
-DalloPay runs stablecoin payments at dallopay.com: payment links that people pay from their own wallets.
+00:00:00,000 --> 00:00:04,424
+DalloPay runs stablecoin payment links at dallopay.com.
 
 2
-00:00:04,200 --> 00:00:10,600
-When an AI agent pays instead of a person: who gets paid? And can the payment be replayed?
+00:00:04,424 --> 00:00:11,250
+When an AI agent pays, two questions come first: who gets paid, and can the payment be replayed?
 
 3
-00:00:10,600 --> 00:00:15,000
-This agent answers both on Concordium before any money moves, then settles on Base and Solana.
+00:00:11,250 --> 00:00:15,276
+Concordium answers both, before any money moves.
 
 4
-00:00:15,000 --> 00:00:25,500
-One click: verified CIS-8004 badges, a ZK 18+ proof, x402 paid with 0 CCD fee on the testnet sponsor, then settlement.
+00:00:15,276 --> 00:00:33,208
+One click runs it live. The seller's CIS-8004 badge is checked in the registry, the buyer proves it is over 18 with a zero-knowledge proof, and pays the x402 invoice in a sponsored V1 transaction. The payer fee is 0 CCD.
 
 5
-00:00:25,500 --> 00:00:30,000
-Real transactions on Base Sepolia and Solana devnet; the memo names the Concordium payment.
+00:00:33,208 --> 00:00:42,668
+It settles on Base Sepolia and Solana devnet, only to wallets bound to the badge with CIS-8. The memo names the Concordium payment.
 
 6
-00:00:30,000 --> 00:00:39,500
-A replayed payment, one unit short, the wrong recipient: each refused with HTTP 402, before anything moves.
+00:00:42,668 --> 00:00:57,504
+Now the attacks: a replayed payment, one unit short, the wrong recipient. The paywall compares sender, recipient and exact amount, and answers HTTP 402 before anything is sponsored.
 
 7
-00:00:39,500 --> 00:00:46,000
-Every receipt has a Merkle proof; the browser checks it against the root anchored on Concordium.
+00:00:57,504 --> 00:01:06,652
+Every decision is a leaf in a SHA-256 Merkle tree. Its root is registered on Concordium, so any receipt can be proven in the browser.
 
 8
-00:00:46,000 --> 00:00:55,000
-Independent check: x402 Doctor verifies our badge and our seller's zero-knowledge proof.
+00:01:06,652 --> 00:01:14,120
+And an independent checker, x402 Doctor, verifies our badge and the seller's zero-knowledge proof.
 
 9
-00:00:55,000 --> 00:01:05,500
-Open source: x402-guard checks any x402 seller in one npx command. Here: a production service with a mainnet badge.
+00:01:14,120 --> 00:01:25,620
+It's open source. x402-guard checks any x402 seller in one npx command, with zero dependencies. Here, a production service with a mainnet badge passes.
 
 10
-00:01:05,500 --> 00:01:11,000
-The same guard as a GitHub Action: our CI runs it on every push and every 6 hours.
+00:01:25,620 --> 00:01:31,096
+The same guard runs as a GitHub Action, on every push and every six hours.
 
 11
-00:01:11,000 --> 00:01:20,000
-An EU AI Act Article 12 evidence export: a signed, hash-chained log, anchored on chain, checkable offline.
+00:01:31,096 --> 00:01:41,972
+For the EU AI Act, Article 12, one click exports the evidence: a hash-chained log, anchored on Concordium and signed with post-quantum ML-DSA-65.
 
 12
-00:01:20,000 --> 00:01:30,000
+00:01:41,972 --> 00:01:51,356
 DalloPay. Identity first. Then the money moves.

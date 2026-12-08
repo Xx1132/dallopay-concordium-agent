@@ -1,4 +1,4 @@
-// Eight-slide pitch deck for judges at /deck: one headline, one picture, a few short chips per slide.
+// Nine-slide pitch deck for judges at /deck: one headline, one picture, a few short chips per slide.
 // Every picture is a screenshot of a live page (public/static/slides/); every transaction link points at a
 // testnet transaction listed in README.md. Arrow keys / PageUp / PageDown move between slides; printing gives
 // one slide per landscape page (docs/pitch-deck.pdf is printed from this page).
@@ -52,7 +52,7 @@ export function renderDeck({publicUrl}) {
           <p class="say">Concordium answers both <b>before any money moves</b>.</p>
         </div>
       </div>`},
-    {kicker: '2 · How it works', title: 'Three steps. One click.', body: `
+    {kicker: '2 · How it works', title: 'One click, end to end.', body: `
       <ol class="pipe">
         <li><span class="pn">1</span><div class="pi">${svg('mark', 40, 'pm')}</div><b>DalloPay Merchant</b><small>x402 invoice · HTTP 402</small></li>
         <li><span class="pn">2</span><div class="pi">${I.shield}</div><b>Concordium ZK &amp; Guard</b><small>badge · ZK 18+ · 0 CCD fee</small></li>
@@ -60,11 +60,20 @@ export function renderDeck({publicUrl}) {
       </ol>
       ${shot(img('receipt'), 'Every gate ✓ · both chains settled · post-quantum signed', 'crop')}
       <p class="verify">Verify: ${tx(RUN.source, 'Concordium payment')} · ${base(RUN.base, 'Base Sepolia')} · ${sol(RUN.sol, 'Solana devnet')}</p>`},
-    {kicker: '3 · Live proof', title: 'Settled on real chains.', body: `
+    {kicker: '3 · Under the hood', title: 'What happens in those 45 seconds.', body: `
+      <ol class="hood">
+        <li><span class="hn">1</span><div class="hi">${I.coin}</div><b>Invoice → HTTP 402</b><p>The agent asks for the resource and gets an x402 v2 offer: amount, asset, payTo.</p><code>PAYMENT-REQUIRED · scheme exact · CCD or a PLT</code></li>
+        <li><span class="hn">2</span><div class="hi">${I.card}</div><b>Guard reads the badge</b><p>Seller badge Active in the official registry, card bytes hash to the on-chain hash, payTo is the badge owner.</p><code>CIS-8004 &lt;12802,0&gt; · SHA-256 card hash</code></li>
+        <li><span class="hn">3</span><div class="hi">${I.who}</div><b>Zero-knowledge 18+</b><p>An anchored request; the buyer answers with a proof. Nothing personal is revealed or stored.</p><code>VerificationRequestV1 → VerifiablePresentationV1</code></li>
+        <li><span class="hn">4</span><div class="hi">${I.shield}</div><b>Pay with 0 CCD fee</b><p>The payer signs as sender only; the facilitator adds the sponsor signature and waits for finality.</p><code>V1 sponsored transaction · PAYMENT-SIGNATURE</code></li>
+        <li><span class="hn">5</span><div class="hi">${I.replay}</div><b>Replay check</b><p>Every used payment is in a ledger. Same hash, wrong payee or one unit short → refused.</p><code>tx hash + signed nonce · exact BigInt → 402</code></li>
+        <li><span class="hn">6</span><div class="hi">${I.bridge}</div><b>Settle and prove</b><p>Only to the Base and Solana keys the badge binds; the receipt is signed post-quantum and anchored.</p><code>CIS-8 owner_of_key · ML-DSA-65 · Merkle root (RegisterData)</code></li>
+      </ol>`},
+    {kicker: '4 · Live proof', title: 'Real transactions on Base and Solana.', body: `
       <div class="chips big">${chip('ok', '0 CCD payer fee', 'ok')}${chip('ok', 'Only to badge-bound wallets', 'ok')}${chip('ok', 'Memo = the Concordium payment', 'ok')}</div>
       <div class="collage">${shot(img('base'), 'Base Sepolia · Success')}${shot(img('solana'), 'Solana devnet · memo names the Concordium payment', 'over')}</div>
       <p class="verify">Verify: ${base(RUN.base, 'Base Sepolia tx')} · ${sol(RUN.sol, 'Solana devnet tx')}</p>`},
-    {kicker: '4 · Attacks', title: 'Attacks are refused before money moves.', body: `
+    {kicker: '5 · Attacks', title: 'Attacks refused with HTTP 402.', body: `
       <div class="tiles">
         <div class="tile bad">${I.no}<b>Replay</b><span>402 · payment_replayed</span></div>
         <div class="tile bad">${I.no}<b>1 unit short</b><span>402 · insufficient_amount</span></div>
@@ -72,13 +81,13 @@ export function renderDeck({publicUrl}) {
         <div class="tile ok">${I.ok}<b>Sent to chain</b><span>nothing</span></div>
       </div>
       ${shot(img('attacks'), 'Live: 3 of 3 attempts refused')}`},
-    {kicker: '5 · Trust', title: 'Anyone can check it.', body: `
+    {kicker: '6 · Trust', title: 'Every receipt is provable.', body: `
       <div class="two even">
         <div class="stack">${shot(img('merkle'), 'Merkle proof · checked in your browser against Concordium')}${shot(img('export'), 'EU AI Act Art. 12 export · ML-DSA-65 + Ed25519 signed')}</div>
         ${shot(img('doctor'), 'x402 Doctor (independent) · verified')}
       </div>
       <p class="verify">Verify: ${tx(PQ.anchor, 'signed anchor')} · ${tx(PQ.key, 'post-quantum key on chain')} · <a href="https://x402-doctor.fizzl.eu">x402 Doctor ↗</a></p>`},
-    {kicker: '6 · Open source', title: 'One line checks any x402 seller.', body: `
+    {kicker: '7 · Open source', title: 'Open source: one npx line.', body: `
       <div class="two wide">
         ${shot(img('npx'), 'npx x402-guard · a production seller with a mainnet badge · PASS')}
         <div class="stack">
@@ -87,7 +96,7 @@ export function renderDeck({publicUrl}) {
         </div>
       </div>
       <p class="verify"><code>npx github:Xx1132/dallopay-concordium-agent check &lt;url&gt;</code> · zero dependencies</p>`},
-    {kicker: '7 · In numbers', title: 'Built, tested, re-checkable.', body: `
+    {kicker: '8 · In numbers', title: 'Built, tested, re-checkable.', body: `
       <div class="nums">
         <div class="num"><b>0</b><span>CCD payer fee</span></div>
         <div class="num"><b>3</b><span>chains: Concordium · Base · Solana</span></div>
@@ -117,7 +126,7 @@ a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}cod
 .chip svg{width:20px;height:20px;flex:0 0 auto}.chip.ok{background:rgba(74,222,128,.1);border-color:rgba(74,222,128,.35)}.chip.ok svg{color:var(--ok)}.chip.bad{background:rgba(251,113,133,.1);border-color:rgba(251,113,133,.38)}.chip.bad svg{color:var(--bad)}
 .shot{margin:0;display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0}.shot img{display:block;width:auto;height:auto;max-width:100%;max-height:var(--mh,52vh);border-radius:14px;border:1px solid var(--line);box-shadow:0 18px 50px rgba(0,0,0,.45)}.shot figcaption{color:var(--muted);font-size:15px;font-weight:600}
 .shot.tall{--mh:64vh}
-#s3{--mh:50vh}#s5{--mh:48vh}#s6{--mh:40vh}#s7 .two>.shot{--mh:60vh}#s7 .stack .shot{--mh:34vh}
+#s3{--mh:50vh}#s6{--mh:48vh}#s7{--mh:40vh}#s8 .two>.shot{--mh:60vh}#s8 .stack .shot{--mh:34vh}
 .two{display:grid;grid-template-columns:auto 1fr;gap:4vw;align-items:center;flex:1;min-height:0}.two.even{grid-template-columns:1fr 1fr;align-items:start;flex:0 1 auto}.two.wide{grid-template-columns:1.35fr 1fr;align-items:start;flex:0 1 auto}
 .collage{position:relative;padding-bottom:17vh;--mh:none}.collage>.shot:first-child{width:min(56%,82vh)}.collage>.over{position:absolute;right:0;top:15vh;width:min(50%,80vh)}.collage>.over img{border:2px solid rgba(143,180,255,.45)}
 .cover{display:grid;grid-template-columns:1fr 1.1fr;gap:4vw;align-items:center;flex:1}.cover-l svg{border-radius:24px;box-shadow:0 14px 40px rgba(0,0,0,.5)}
@@ -133,6 +142,11 @@ a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}cod
 .pipe .pn{position:absolute;top:-12px;left:-12px;width:30px;height:30px;border-radius:50%;background:#2563eb;display:grid;place-items:center;font-weight:800;font-size:15px}
 .pipe .pi{grid-row:1/3;width:60px;height:60px;border-radius:16px;background:rgba(143,180,255,.12);display:grid;place-items:center;color:var(--accent)}.pipe .pi svg{width:34px;height:34px}
 .pipe b{font-size:22px}.pipe small{color:var(--muted);font-size:16px}
+.hood{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:22px;flex:1;align-content:stretch;grid-auto-rows:1fr;max-height:64vh}
+.hood li{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px 22px;display:flex;flex-direction:column;gap:8px}
+.hood .hn{position:absolute;top:-11px;left:-11px;width:30px;height:30px;border-radius:50%;background:#2563eb;display:grid;place-items:center;font-weight:800;font-size:15px}
+.hood .hi{width:60px;height:60px;border-radius:14px;background:rgba(143,180,255,.12);display:grid;place-items:center;color:var(--accent)}.hood .hi svg{width:30px;height:30px}
+.hood b{font-size:26px}.hood p{margin:0;color:#c9d8f2;font-size:19px;line-height:1.45}.hood code{font-size:15px;color:#9fb4d8;margin-top:auto}
 .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
 .tile{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:18px 12px;border-radius:18px;border:1px solid var(--line);background:var(--panel)}
 .tile svg{width:44px;height:44px}.tile b{font-size:24px}.tile span{color:var(--muted);font-size:15px;font-family:'Cascadia Mono',Consolas,monospace}
@@ -143,8 +157,9 @@ a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}cod
 .num b{display:block;font-size:clamp(56px,6.4vw,104px);line-height:1;font-weight:800;color:var(--accent);letter-spacing:-.03em}.num span{display:block;margin-top:12px;font-size:23px;color:#d6e2fb}
 .next{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.nl{font-weight:800;font-size:20px;margin-right:6px}
 .verify{margin:0;color:var(--muted);font-size:15px}.links{margin:0;font-size:22px;font-weight:600}
-@media (max-width:900px){.slide{height:auto;min-height:100vh}.two,.two.even,.two.wide,.cover,.pipe,.tiles,.nums{grid-template-columns:1fr}.pipe li:not(:last-child)::after,.pipe li:not(:last-child)::before{display:none}.cover-r .over,.collage>.over{position:static;width:100%}.collage>.shot:first-child{width:100%}.collage{padding:0}.cover-r{padding:0}.foot{position:static}.shot img{height:auto!important;max-height:none!important}}
-@media print{@page{size:13.333in 7.5in;margin:0}html{scroll-snap-type:none}.slide{height:7.5in;min-height:0;page-break-after:always;break-after:page;padding:.38in .55in .45in;gap:.17in;border:0}.foot{bottom:.16in;left:.55in;right:.55in}#s3{--mh:44vh}#s5{--mh:42vh}.num{padding:20px 24px}.num b{font-size:60px}.num span{font-size:18px}.nums{gap:16px}}
+@media (max-height:820px){.hood li{padding:12px 18px;gap:6px}.hood p{font-size:15.5px}.hood b{font-size:21px}.hood .hi{width:42px;height:42px}.hood .hi svg{width:24px;height:24px}}
+@media (max-width:900px){.slide{height:auto;min-height:100vh}.two,.two.even,.two.wide,.cover,.pipe,.tiles,.nums,.hood{grid-template-columns:1fr}.pipe li:not(:last-child)::after,.pipe li:not(:last-child)::before{display:none}.cover-r .over,.collage>.over{position:static;width:100%}.collage>.shot:first-child{width:100%}.collage{padding:0}.cover-r{padding:0}.foot{position:static}.shot img{height:auto!important;max-height:none!important}}
+@media print{@page{size:13.333in 7.5in;margin:0}html{scroll-snap-type:none}.slide{height:7.5in;min-height:0;page-break-after:always;break-after:page;padding:.38in .55in .45in;gap:.17in;border:0}.foot{bottom:.16in;left:.55in;right:.55in}#s3{--mh:44vh}#s6{--mh:42vh}.hood li{padding:14px 18px}.hood p{font-size:15px}.hood b{font-size:20px}.num{padding:20px 24px}.num b{font-size:60px}.num span{font-size:18px}.nums{gap:16px}}
 </style></head><body>
 ${slides.map((s, i) => `<section class="slide" id="s${i + 1}"><div class="shead"><div class="kicker">${s.kicker}</div><div class="sbrand">${svg('icon', 30, 's' + i)}<b>DalloPay</b></div></div>${s.title ? `<h2>${s.title}</h2>` : ''}${s.body}<div class="foot"><span>Test networks: Concordium testnet · Base Sepolia · Solana devnet</span><span>${i ? '' : '← → to move · '}${i + 1} / ${slides.length}</span></div></section>`).join('\n')}
 <script>

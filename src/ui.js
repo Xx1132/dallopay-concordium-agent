@@ -112,7 +112,11 @@ button.cta.kill .dot{width:10px;height:10px;border-radius:50%;background:#f87171
 main{padding:24px 0 72px;display:block}.panel{display:grid;gap:16px}.panel[hidden]{display:none}
 .card{background:var(--block);border:1px solid var(--line);border-radius:20px;padding:22px;box-shadow:var(--edge),var(--drop);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);min-width:0}
 .card h2{margin:0 0 6px;font-size:19px;letter-spacing:-.02em;line-height:1.25}.card h3{margin:20px 0 8px;font-size:15.5px;letter-spacing:-.01em}
-.lead{margin:0 0 14px;color:var(--soft);max-width:108ch}.card .lead:last-child{margin-bottom:0}
+.lead{margin:0 0 14px;color:var(--soft);max-width:108ch}
+.ck{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 12px}.ck span{display:inline-flex;align-items:center;gap:7px;padding:5px 12px 5px 6px;border-radius:999px;font-size:14px;font-weight:600;border:1px solid}
+.ck i{font-style:normal;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:900;color:#061226}
+.ck-ok{background:rgba(74,222,128,.1);border-color:rgba(74,222,128,.42)!important}.ck-ok i{background:#4ade80}.ck-no{background:rgba(251,113,133,.1);border-color:rgba(251,113,133,.45)!important}.ck-no i{background:#fb7185}
+details.how{margin:0 0 14px;max-width:108ch}details.how summary{cursor:pointer;color:var(--accent,#8fb4ff);font-size:14px;font-weight:600;list-style:none;display:inline-flex;align-items:center;gap:6px}details.how summary::-webkit-details-marker{display:none}details.how summary::before{content:'▸';transition:transform .15s}details.how[open] summary::before{transform:rotate(90deg)}details.how p{margin:8px 0 0;color:var(--soft);font-size:14.5px}.card .lead:last-child{margin-bottom:0}
 .eyebrow{display:block;margin-bottom:8px;font-size:12px;font-weight:650;letter-spacing:.08em;text-transform:uppercase;color:var(--link)}
 .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}.grid2>*{min-width:0}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
@@ -157,9 +161,9 @@ pre{background:rgba(2,9,24,.62);border:1px solid var(--line);border-radius:12px;
 <span class="kicker"><span><a href="https://dallopay.com" target="_blank" rel="noopener">DalloPay</a> runs stablecoin payments at dallopay.com · this agent: Concordium testnet</span></span>
 <h1>Stablecoin payments for AI agents.<br><em>Identity first, then the money moves.</em></h1>
 <ol class="pipe" aria-label="How a payment moves">
-<li><span class="pn">1</span><div class="pi">${svg('mark', 30, 'pm')}</div><div><b>DalloPay Merchant</b><small>x402 invoice priced in USD · HTTP 402</small></div></li>
-<li><span class="pn">2</span><div class="pi"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v6c0 4.2 2.9 7.6 7 9 4.1-1.4 7-4.8 7-9V6l-7-3Z"/><path d="m9 12 2.2 2.2L15.2 10"/></svg></div><div><b>Concordium ZK &amp; Guard</b><small>CIS-8004 badges · ZK 18+ proof · 0 CCD sponsored fee · replays refused</small></div></li>
-<li><span class="pn">3</span><div class="pi"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17h18M5 17V9M19 17V9M5 9c3 4 11 4 14 0M9 17v-5M15 17v-5M12 17v-6"/></svg></div><div><b>Cross-Chain Settlement</b><small>Base Sepolia + Solana devnet · badge-bound wallets · Merkle root on Concordium</small></div></li>
+<li><span class="pn">1</span><div class="pi">${svg('mark', 30, 'pm')}</div><div><b>DalloPay Merchant</b><small>x402 invoice · HTTP 402</small></div></li>
+<li><span class="pn">2</span><div class="pi"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v6c0 4.2 2.9 7.6 7 9 4.1-1.4 7-4.8 7-9V6l-7-3Z"/><path d="m9 12 2.2 2.2L15.2 10"/></svg></div><div><b>Concordium ZK &amp; Guard</b><small>badge · ZK 18+ · 0 CCD fee · replays refused</small></div></li>
+<li><span class="pn">3</span><div class="pi"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17h18M5 17V9M19 17V9M5 9c3 4 11 4 14 0M9 17v-5M15 17v-5M12 17v-6"/></svg></div><div><b>Cross-Chain Settlement</b><small>Base + Solana · only to badge-bound wallets</small></div></li>
 </ol></div><div>
 <p class="sub">An AI agent pays. <b>Who gets paid? Can it be replayed?</b> Concordium answers both before any money moves.</p>
 <div class="cta-row"><button class="cta" onclick="runFromHero()"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5-11-6.5Z"/></svg>Run One-Click Settlement</button><button class="cta wallet" id="walletBtn" onclick="walletOpen()"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18M16 14.5h2"/></svg>Connect Concordium Wallet</button><button class="cta kill" id="killBtn" onclick="killDemo()"><span class="dot" aria-hidden="true"></span>Judge Kill-Switch Demo</button></div>
@@ -196,27 +200,27 @@ pre{background:rgba(2,9,24,.62);border:1px solid var(--line);border-radius:12px;
 
 <main><div class="wrap">
 <section class="panel" id="tab-flow" role="tabpanel" aria-labelledby="tabbtn-flow">
-<div class="card"><span class="eyebrow">One click</span><h2>Identity-gated cross-chain settlement</h2>
-<p class="lead">One run, every step live on chain. Nothing settles unless every identity gate holds, and it settles only to the wallets the merchant bound to its badge in CIS-8.</p>
+<div class="card"><span class="eyebrow">Live proof · identity-gated cross-chain settlement</span><h2>One click, end to end</h2>
+<div class="ck"><span class="ck-ok"><i aria-hidden="true">✓</i>Badges</span><span class="ck-ok"><i aria-hidden="true">✓</i>ZK 18+</span><span class="ck-ok"><i aria-hidden="true">✓</i>0 CCD fee</span><span class="ck-ok"><i aria-hidden="true">✓</i>Settled on Base + Solana</span></div><details class="how"><summary>How it works</summary><p>One run, every step live on chain. Nothing settles unless every identity gate holds, and it settles only to the wallets the merchant bound to its badge in CIS-8.</p></details>
 <ol class="flow"><li><b>Seller badge</b>CIS-8004 #1776 and its CIS-8 payout keys</li><li><b>ZK age proof</b>buyer #2008 proves age ≥ 18, nothing revealed</li><li><b>x402 payment</b>0.25 EUDemo (PLT), payer fee 0 CCD</li><li><b>Live quote</b>invoice priced in USD from market sources</li><li><b>Settlement</b>real Base Sepolia and Solana devnet transactions</li><li><b>PQ receipt</b>ML-DSA-65 + Ed25519, anchored on chain</li></ol>
 <div class="row"><button onclick="runSettlement()" id="xBtn">Run One-Click Settlement</button><button class="ghost" onclick="lastSettlement()">Show the latest settlement</button></div>
 <div id="xOut"></div></div>
 </section>
 
 <section class="panel" id="tab-identity" role="tabpanel" aria-labelledby="tabbtn-identity" hidden>
-<div class="card"><span class="eyebrow">CIS-8004 · CIS-8</span><h2>Merchant badge and cross-chain payout keys</h2>
-<p class="lead">Resolved live through Concordium's hosted Agent Registry MCP. The agent card is fetched and re-hashed here; the Base and Solana payout keys are checked with CIS-8 <code>owner_of_key</code>.</p>
+<div class="card"><span class="eyebrow">CIS-8004 badge · CIS-8 payout keys</span><h2>Who gets paid? The badge answers.</h2>
+<div class="ck"><span class="ck-ok"><i aria-hidden="true">✓</i>Badge Active</span><span class="ck-ok"><i aria-hidden="true">✓</i>Card hash on chain</span><span class="ck-ok"><i aria-hidden="true">✓</i>Payout keys bound</span></div><details class="how"><summary>How it works</summary><p>Resolved live through Concordium's hosted Agent Registry MCP. The agent card is fetched and re-hashed here; the Base and Solana payout keys are checked with CIS-8 <code>owner_of_key</code>.</p></details>
 <div class="row"><input id="badge" size="28" value="JyP9YR7FtcBfA9LCHLQHU" aria-label="Badge token address"><button onclick="verifyBadge()">Verify badge</button></div>
 <div id="badgeOut"></div>
 <div class="row"><select id="xchain" onchange="fillKey(true)" aria-label="External chain"><option value="base">Base (secp256k1 uncompressed)</option><option value="solana">Solana (ed25519)</option></select><input id="xkey" size="60" placeholder="external public key hex" aria-label="External public key"><button class="ghost" onclick="checkKey()">owner_of_key</button></div>
 <div id="keyOut"></div></div>
 <div class="grid2">
 <div class="card"><span class="eyebrow">Pre-flight Guard</span><h2>Refused before any transaction exists</h2>
-<p class="lead">Each button calls the real invoice API. The guard re-checks badge status, card hash and payTo ownership, answers 403 / 400 / 409 and writes the refusal to the audit log.</p>
+<div class="ck"><span class="ck-no"><i aria-hidden="true">✕</i>Wrong payTo</span><span class="ck-no"><i aria-hidden="true">✕</i>Revoked badge</span><span class="ck-no"><i aria-hidden="true">✕</i>Foreign registry</span><span class="ck-no"><i aria-hidden="true">✕</i>No ID proof</span></div><details class="how"><summary>How it works</summary><p>Each button calls the real invoice API. The guard re-checks badge status, card hash and payTo ownership, answers 403 / 400 / 409 and writes the refusal to the audit log.</p></details>
 <div class="row"><button class="danger" onclick="guardWrongPayTo()">payTo ≠ badge owner</button><button class="danger" onclick="guardRevoked()">Revoked badge</button><button class="danger" onclick="guardForeign()">Non-official registry</button><button class="danger" onclick="guardHighValue()">150 CCD without ID proof</button></div>
 <div id="guardOut"></div></div>
-<div class="card"><span class="eyebrow">Concordium ID · Verify &amp; Access</span><h2>Zero-knowledge age gate</h2>
-<p class="lead">The request is anchored on chain, the holder answers with a zero-knowledge presentation, and only an audit-record hash is kept and anchored. No personal data is stored.</p>
+<div class="card"><span class="eyebrow">Concordium ID · Verify &amp; Access</span><h2>Zero-knowledge 18+ proof</h2>
+<div class="ck"><span class="ck-ok"><i aria-hidden="true">✓</i>Age ≥ 18</span><span class="ck-ok"><i aria-hidden="true">✓</i>Nothing revealed</span><span class="ck-ok"><i aria-hidden="true">✓</i>Anchored on chain</span></div><details class="how"><summary>How it works</summary><p>The request is anchored on chain, the holder answers with a zero-knowledge presentation, and only an audit-record hash is kept and anchored. No personal data is stored.</p></details>
 <div class="row"><button onclick="zkRequest()">Create anchored request</button><button class="ghost" id="zkWalletBtn" onclick="zkProve()" disabled>Prove with Concordium Wallet</button><button class="ghost" id="zkDemoBtn" onclick="zkDemo()" disabled>Prove with the demo identity</button></div>
 <div id="zkOut"></div></div>
 </div>
@@ -224,12 +228,12 @@ pre{background:rgba(2,9,24,.62);border:1px solid var(--line);border-radius:12px;
 
 <section class="panel" id="tab-x402" role="tabpanel" aria-labelledby="tabbtn-x402" hidden>
 <div class="card"><span class="eyebrow">HTTP 402 · V1 sponsored transaction</span><h2>x402 payment, payer fee 0 CCD</h2>
-<p class="lead">The payer agent signs as <b>sender only</b>; the facilitator adds the <b>sponsor</b> signature, submits to testnet and waits for finality.</p>
+<div class="ck"><span class="ck-ok"><i aria-hidden="true">✓</i>402 → sign → 200</span><span class="ck-ok"><i aria-hidden="true">✓</i>Sponsor pays the fee</span><span class="ck-ok"><i aria-hidden="true">✓</i>CCD or a PLT</span></div><details class="how"><summary>How it works</summary><p>The payer agent signs as <b>sender only</b>; the facilitator adds the <b>sponsor</b> signature, submits to testnet and waits for finality.</p></details>
 <div class="row">Amount <input id="amount" value="0.01" size="8" aria-label="Amount"> <select id="asset" onchange="assetChanged()" aria-label="Asset"><option value="CCD">CCD (demo max 0.05)</option><option value="EUDemo">EUDemo PLT, smallest units (demo max 1000000 = 1 EUDemo)</option></select> <label class="muted"><input type="checkbox" id="reqBuyer"> require the payer agent’s own CIS-8004 badge</label></div>
 <div class="row"><button onclick="startPayment()" id="payBtn">Run full x402 flow</button> <button class="ghost" onclick="replay()" id="replayBtn" disabled>Replay the signature on a new invoice</button></div>
 <div id="payOut"></div></div>
-<div class="card" id="replayCard"><span class="eyebrow">Anti-replay paywall · strict on-chain checks</span><h2>One payment settles one invoice</h2>
-<p class="lead">Every payment that settles an invoice goes into a ledger: its transaction hash and its signed sender nonce. Before anything is sponsored or accepted, the paywall compares sender, recipient, asset and the exact amount (BigInt, smallest unit) and answers <b>HTTP 402</b> with its own error code: <code>payment_replayed</code>, <code>payment_wrong_recipient</code>, <code>payment_insufficient_amount</code>. The button makes three real attempts against a fresh invoice.</p>
+<div class="card" id="replayCard"><span class="eyebrow">Anti-replay · one payment settles one invoice</span><h2>Attacks refused with HTTP 402</h2>
+<div class="ck"><span class="ck-no"><i aria-hidden="true">✕</i>Replay</span><span class="ck-no"><i aria-hidden="true">✕</i>1 unit short</span><span class="ck-no"><i aria-hidden="true">✕</i>Wrong payee</span></div><details class="how"><summary>How it works</summary><p>Every payment that settles an invoice goes into a ledger: its transaction hash and its signed sender nonce. Before anything is sponsored or accepted, the paywall compares sender, recipient, asset and the exact amount (BigInt, smallest unit) and answers <b>HTTP 402</b> with its own error code: <code>payment_replayed</code>, <code>payment_wrong_recipient</code>, <code>payment_insufficient_amount</code>. The button makes three real attempts against a fresh invoice.</p></details>
 <div class="row"><button class="danger" onclick="replayDemo()" id="rdBtn">Run Replay Attack Demo</button><span class="muted">nothing is sponsored or submitted · the fresh invoice stays open</span></div>
 <div id="rdOut" aria-live="polite"></div></div>
 <div class="card"><span class="eyebrow">Any wallet</span><h2>Pay from your own Concordium wallet</h2>
@@ -244,28 +248,28 @@ GET  ${publicUrl}/facilitator/supported</pre><button class="ghost" onclick="mcpL
 </section>
 
 <section class="panel" id="tab-interop" role="tabpanel" aria-labelledby="tabbtn-interop" hidden>
-<div class="card" id="guardCard"><span class="eyebrow">Open source · x402-guard · CLI, SDK and GitHub Action</span><h2>Check any x402 endpoint before an agent pays it</h2>
-<p class="lead">One file, no dependencies, read-only. It reads the 402 answer, the agent card at the seller’s origin and the seller’s CIS-8004 badge on Concordium <b>testnet or mainnet</b>, compares the SHA-256 of the card bytes with the hash stored on chain (one changed byte fails), and checks each payTo against what the registry vouches for. This page runs the same file as the CLI.</p>
+<div class="card" id="guardCard"><span class="eyebrow">x402-guard · CLI, SDK and GitHub Action · checks any x402 seller</span><h2>Open source: one npx line</h2>
+<div class="ck"><span class="ck-ok"><i aria-hidden="true">✓</i>Zero dependencies</span><span class="ck-ok"><i aria-hidden="true">✓</i>Testnet or mainnet</span><span class="ck-ok"><i aria-hidden="true">✓</i>Read only</span></div><details class="how"><summary>How it works</summary><p>One file, no dependencies, read-only. It reads the 402 answer, the agent card at the seller’s origin and the seller’s CIS-8004 badge on Concordium <b>testnet or mainnet</b>, compares the SHA-256 of the card bytes with the hash stored on chain (one changed byte fails), and checks each payTo against what the registry vouches for. This page runs the same file as the CLI.</p></details>
 <div class="row"><input id="gUrl" size="70" placeholder="https://… an x402 endpoint that answers HTTP 402" aria-label="x402 endpoint"><button onclick="guardRun()" id="gBtn">Run x402-guard</button></div>
 <div class="row" id="gPresets"><span class="muted">Try:</span> <button class="ghost" onclick="guardPreset('doctor')">x402 Doctor · production · mainnet badge #5120</button><button class="ghost" onclick="guardPreset('self')">a fresh DalloPay invoice</button></div>
 <pre>npx github:Xx1132/dallopay-concordium-agent check &lt;url&gt;
 curl -s https://raw.githubusercontent.com/Xx1132/dallopay-concordium-agent/main/packages/guard/x402-guard.mjs | node --input-type=module - check &lt;url&gt;</pre>
 <div id="gOut" aria-live="polite"></div></div>
 <div class="card"><span class="eyebrow">Ecosystem interop</span><h2>Run our buyer's guard on any team's x402 seller</h2>
-<p class="lead">Before it would sign, the buyer agent checks the seller: an x402 v2 402 answer, a CIS-8004 agent named in the seller's own card, that badge Active with its anchored card hash, the card bound to the seller's origin, and <b>payTo = the agent's on-chain wallet</b>, then the spend mandate. Anything it cannot confirm is a refusal. This page only checks; it never pays.</p>
+<div class="ck"><span class="ck-ok"><i aria-hidden="true">✓</i>3 paid</span><span class="ck-no"><i aria-hidden="true">✕</i>6 refused before signing</span></div><details class="how"><summary>How it works</summary><p>Before it would sign, the buyer agent checks the seller: an x402 v2 402 answer, a CIS-8004 agent named in the seller's own card, that badge Active with its anchored card hash, the card bound to the seller's origin, and <b>payTo = the agent's on-chain wallet</b>, then the spend mandate. Anything it cannot confirm is a refusal. This page only checks; it never pays.</p></details>
 <div class="row"><input id="iUrl" size="70" placeholder="https://… an x402 resource that answers HTTP 402" aria-label="Seller URL"><select id="iMethod" aria-label="Method"><option>GET</option><option>POST</option></select><input id="iBody" size="24" placeholder="POST body (JSON)" aria-label="POST body"><button onclick="interopCheck()">Run the guard live</button></div>
 <div class="row" id="iPresets"></div><div id="iOut"></div></div>
 <div class="card"><span class="eyebrow">Recorded run</span><h2>Paid where the guard passed, refused before signing everywhere else</h2><div id="iRuns" class="muted">Loading…</div></div>
 </section>
 
 <section class="panel" id="tab-audit" role="tabpanel" aria-labelledby="tabbtn-audit" hidden>
-<div class="card"><span class="eyebrow">EU AI Act Article 12</span><h2>Audit trail, anchored on chain and signed post-quantum</h2>
-<p class="lead">Every invoice, guard decision, payment and proof is a SHA-256 hash-chained entry. The head hash and Merkle root are registered on Concordium with <code>RegisterData</code>; each anchor is signed with ML-DSA-65 and Ed25519. Verification re-reads the bytes from chain and recomputes them from the log.</p>
+<div class="card"><span class="eyebrow">EU AI Act Article 12 · audit trail</span><h2>Art. 12 evidence export</h2>
+<div class="ck"><span class="ck-ok"><i aria-hidden="true">✓</i>Hash chain</span><span class="ck-ok"><i aria-hidden="true">✓</i>Anchored on Concordium</span><span class="ck-ok"><i aria-hidden="true">✓</i>ML-DSA-65 signed</span></div><details class="how"><summary>How it works</summary><p>Every invoice, guard decision, payment and proof is a SHA-256 hash-chained entry. The head hash and Merkle root are registered on Concordium with <code>RegisterData</code>; each anchor is signed with ML-DSA-65 and Ed25519. Verification re-reads the bytes from chain and recomputes them from the log.</p></details>
 <div class="row"><button onclick="exportAudit()" id="exBtn"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:7px"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>Export Audit Evidence (Art. 12)</button><button class="ghost" onclick="loadAudit()">Refresh &amp; verify chain</button><button class="ghost" onclick="anchorNow()">Anchor head now</button></div>
 <div id="exOut" aria-live="polite"></div>
 <div class="grid2"><div id="auditOut"></div><div id="anchorOut"></div></div></div>
-<div class="card" id="proofCard"><span class="eyebrow">Merkle inclusion proof · checked in your browser</span><h2>Prove one receipt is under a root on Concordium</h2>
-<p class="lead">Every audit entry is a leaf of a SHA-256 Merkle tree, and each anchor registers the tree’s root on chain. Give an invoice, a settlement or an entry number: this page recomputes the leaf and the root with WebCrypto and reads the anchor transaction from the Concordium wallet-proxy itself, not from DalloPay.</p>
+<div class="card" id="proofCard"><span class="eyebrow">Merkle inclusion proof · checked in your browser</span><h2>Every receipt is provable</h2>
+<div class="ck"><span class="ck-ok"><i aria-hidden="true">✓</i>Merkle root on Concordium</span><span class="ck-ok"><i aria-hidden="true">✓</i>Checked in your browser</span></div><details class="how"><summary>How it works</summary><p>Every audit entry is a leaf of a SHA-256 Merkle tree, and each anchor registers the tree’s root on chain. Give an invoice, a settlement or an entry number: this page recomputes the leaf and the root with WebCrypto and reads the anchor transaction from the Concordium wallet-proxy itself, not from DalloPay.</p></details>
 <div class="row"><input id="mpId" size="46" placeholder="DP-… invoice, DS-… settlement, entry number or tx hash (empty: latest paid invoice)" aria-label="Entry to prove"><button onclick="proveInclusion()" id="mpBtn">Prove &amp; verify inclusion</button></div>
 <div id="mpOut" aria-live="polite"></div></div>
 <div class="card"><span class="eyebrow">No install · about 10 seconds</span><h2>Verify everything yourself</h2>
