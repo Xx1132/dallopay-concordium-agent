@@ -2,46 +2,45 @@
 
 # DalloPay Trusted Payment Agent
 
-**[DalloPay](https://dallopay.com) runs stablecoin payments at dallopay.com. This agent makes them safe for AI agents: Concordium ZK identity and a guard stop fraudulent or replayed agent payments before any money moves, then the merchant is settled on Base and Solana.** (Concordium testnet build.)
+**Stablecoin payments for AI agents. Identity first, then the money moves.**
+[DalloPay](https://dallopay.com) runs stablecoin payments at dallopay.com. This agent (Concordium testnet) checks who gets paid and refuses replays before any money moves, then settles on Base and Solana.
 
 | 1 · DalloPay Merchant | → | 2 · Concordium ZK & Guard | → | 3 · Cross-Chain Settlement |
 | --- | :-: | --- | :-: | --- |
-| x402 invoice priced in USD, answered with HTTP 402 | | CIS-8004 badges, ZK 18+ proof, 0 CCD sponsored fee, replays refused with 402 | | Base Sepolia + Solana devnet, only to badge-bound wallets, Merkle root on Concordium |
+| x402 invoice · HTTP 402 | | badge · ZK 18+ · 0 CCD fee · replays refused | | Base + Solana, only to badge-bound wallets |
+
+[![Watch the 90-second demo](docs/screenshots/video-poster.jpg)](https://drive.google.com/file/d/1usC88gUsNXpFpFUxsFARDMGuV9-LEJGz/view?usp=sharing)
+
+**▶ [Demo video, 90 s](https://drive.google.com/file/d/1usC88gUsNXpFpFUxsFARDMGuV9-LEJGz/view?usp=sharing)** ([repo copy](docs/demo-video.mp4), [subtitles](docs/demo-video.srt)) · **[Live demo](https://dallopay-concordium-agent.nanna5934.workers.dev)** · **[Pitch deck](https://dallopay-concordium-agent.nanna5934.workers.dev/deck)** ([PDF](docs/pitch-deck.pdf)) · [Threat model](docs/THREAT_MODEL.md) · [`/openapi.json`](https://dallopay-concordium-agent.nanna5934.workers.dev/openapi.json)
 
 [![ci](https://github.com/Xx1132/dallopay-concordium-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/Xx1132/dallopay-concordium-agent/actions/workflows/ci.yml)
 ![network: testnet only](https://img.shields.io/badge/network-testnet%20only-f59e0b)
 ![x402 v2](https://img.shields.io/badge/x402-v2%20exact-2563eb)
 ![Concordium CIS-8004](https://img.shields.io/badge/Concordium-CIS--8004%20%C2%B7%20CIS--8-2563eb)
 ![x402-guard dependencies: 0](https://img.shields.io/badge/x402--guard%20dependencies-0-34d399)
-![node >= 22.13](https://img.shields.io/badge/node-%E2%89%A5%2022.13-informational)
 [![x402 Doctor: live verdict](https://dallopay-concordium-agent.nanna5934.workers.dev/badge/x402-doctor.svg)](https://dallopay-concordium-agent.nanna5934.workers.dev/api/x402-doctor)
 
-**Identity first, then the money moves.** The agent comes with `x402-guard`, a zero-dependency tool (CLI,
-SDK and GitHub Action) that checks any x402 seller before an agent pays it.
+## At a glance
 
-- The seller and the buyer each show a CIS-8004 badge; the agent re-reads the registry before every
-  invoice, payment and settlement.
-- The payer pays the invoice amount and **0 CCD in fees** (x402 v2, V1 sponsored transactions, CCD or a PLT).
-- A payment that was used once, goes to the wrong recipient or is one unit off is answered with HTTP 402
-  and its own error code, before anything is sponsored.
-- The merchant is settled on Base Sepolia and Solana devnet only to wallets its badge binds in CIS-8.
-- Every decision is a leaf of a SHA-256 Merkle tree whose root is registered on Concordium; anyone can
-  prove one receipt is under that root, in a browser or with one script.
-- **Checked by an independent verifier.** [x402 Doctor](https://x402-doctor.fizzl.eu)'s Concordium seller
-  check answers `verdict: "verified"` for our x402 resource, and `proof: "verified"` for the seller's
-  zero-knowledge proof (adult, valid ID document, outside the embargoed countries). The badge above is that
-  verdict, asked live.
-- **Your own wallet, one click.** With Concordium Wallet for Web you can pay an x402 invoice yourself, or pin
-  an agent card's hash in the CIS-8004 registry from your own account. The server demo still needs no wallet.
+| One click: every gate ✓, settled on Base and Solana | Attacks refused with HTTP 402, nothing sent to chain |
+| :-: | :-: |
+| ![Settlement receipt: every gate checked, Base Sepolia and Solana devnet settled](public/static/slides/receipt.jpg) | ![Replay, underpayment and wrong recipient refused with HTTP 402](public/static/slides/attacks.jpg) |
+| **Real transactions on Base Sepolia and Solana devnet** | **Any receipt provable under a root on Concordium** |
+| ![Base Sepolia settlement transaction](public/static/slides/base.jpg) | ![Merkle inclusion proof checked in the browser](public/static/slides/merkle.jpg) |
+| **Independent: x402 Doctor says verified** | **Open source: one `npx` line checks any x402 seller** |
+| ![x402 Doctor: badge and seller proof verified](public/static/slides/doctor.jpg) | ![x402-guard from npx on a production seller: PASS](public/static/slides/npx.jpg) |
 
-> **Status: test networks only** (Concordium testnet, Base Sepolia, Solana devnet). No mainnet value has
-> moved, and no external audit has been done. What mainnet still needs is in [docs/MAINNET.md](docs/MAINNET.md).
+- ✓ **0 CCD payer fee** (x402 v2, sponsored V1 transactions, CCD or a PLT)
+- ✓ **Badges on both sides** (CIS-8004), re-read before every invoice, payment and settlement
+- ✓ **Replays, short payments and wrong recipients → HTTP 402**, before anything is sponsored
+- ✓ **Settles only to wallets the badge binds** (CIS-8), on Base Sepolia and Solana devnet
+- ✓ **Post-quantum signed audit log** (ML-DSA-65), Merkle root on Concordium, EU AI Act Art. 12 export
+- ✓ **Pay or pin a card hash with your own Concordium wallet**, one click
 
-**Live demo:** <https://dallopay-concordium-agent.nanna5934.workers.dev> · **API:** [`/openapi.json`](https://dallopay-concordium-agent.nanna5934.workers.dev/openapi.json) · **Threat model:** [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) · **Pitch deck:** [/deck](https://dallopay-concordium-agent.nanna5934.workers.dev/deck) ([PDF](docs/pitch-deck.pdf))
-
-**Demo video (90 s, recorded live: 0:00 the hook on dallopay.com and why agent payments need identity and replay protection; 0:15 live proof: one-click settlement with a 0 CCD sponsored fee and real Base and Solana transactions, three attacks refused with HTTP 402, a Merkle inclusion proof, x402 Doctor's verdict; 0:55 open source: `npx` x402-guard on a mainnet-badged service, the GitHub Action, the EU AI Act Article 12 export; close on dallopay.com):** [Watch on Google Drive](https://drive.google.com/file/d/1usC88gUsNXpFpFUxsFARDMGuV9-LEJGz/view?usp=sharing) · [docs/demo-video.mp4](docs/demo-video.mp4) ([subtitles](docs/demo-video.srt)) · **The kill-switch flip recorded as it happened:** [docs/demo-video-v2.mp4](docs/demo-video-v2.mp4) · **First video (2 min 15 s):** [Watch on Google Drive](https://drive.google.com/file/d/1mVFY4ErosTGPyKLGWXy7Q4Xz9osXz4gf/view?usp=sharing)
-
-[![Live demo](docs/screenshots/00-hero.png)](https://dallopay-concordium-agent.nanna5934.workers.dev)
+> **Test networks only** (Concordium testnet, Base Sepolia, Solana devnet). No mainnet value has moved and no
+> external audit has been done. What mainnet still needs: [docs/MAINNET.md](docs/MAINNET.md).
+> Earlier videos: [the kill-switch flip recorded as it happened](docs/demo-video-v2.mp4) ·
+> [first video, 2 min 15 s](https://drive.google.com/file/d/1mVFY4ErosTGPyKLGWXy7Q4Xz9osXz4gf/view?usp=sharing).
 
 ## Quick start: check any x402 seller in one line
 

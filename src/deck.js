@@ -1,99 +1,152 @@
-// Six-slide pitch deck for judges at /deck. Static HTML; every transaction link points at a testnet
-// transaction listed in README.md. Arrow keys / PageUp / PageDown move between slides; printing gives
+// Eight-slide pitch deck for judges at /deck: one headline, one picture, a few short chips per slide.
+// Every picture is a screenshot of a live page (public/static/slides/); every transaction link points at a
+// testnet transaction listed in README.md. Arrow keys / PageUp / PageDown move between slides; printing gives
 // one slide per landscape page (docs/pitch-deck.pdf is printed from this page).
 import { svg, FAVICON } from './brand.js'
 const TX = 'https://ccdexplorer.io/testnet/transaction/'
-// Transactions of December 8, 2026 (README "Cross-chain, ecosystem and post-quantum").
-const SETTLE = {source: '567858eb76d4b0edfe26f1de9fde1b264ed8f7d917f300780f8bffcbb24e88be', zk: 'dea7f1ff346fba9b43b2d60963d683a181fff0bd8c6f9acebc873d045360c53e', base: '0xf9f0e7b6e9b0f488a7c9170d57a17e26e0e6d0ec4ff97b29808542c0f559fb7a', sol: '4MWnix4Db8Kinc2A83bjiYr8hCRrAFiHMWyfokQF98Jsg8bvY2PD1uPGrt7PQzf1X32Vg8SbAzP8AN2VnGPBPRes', token: '0x3b00e7e43ab26a6a6d3e1425dcc5a5f2fbdc428a'}
-const sol = (sig, label) => `<a href="https://explorer.solana.com/tx/${sig}?cluster=devnet">${label} <code>${sig.slice(0, 8)}…</code></a>`
-const base = (hash, label) => `<a href="https://sepolia.basescan.org/tx/${hash}">${label} <code>${hash.slice(0, 10)}…</code></a>`
+// The settlement shown in the screenshots (December 8, 2026) and other transactions from README.md.
+const RUN = {source: '5ad9bafb0e979c0fc45f700d56131e942500d95e08019f4164a0103a47ed411e', base: '0xd76c0879fdd46e065a9b1f885e5b7c282453a565292b4dcfb8f29ad89c45bb9f', sol: '4a9zUaoQsX3WFL5QkdABMYBvd1vEg8pfUeoh8LXSpPsL4UxEKfABqyWHyRPApsHyusQxUwkptJoRTCi92mz8fHUr'}
 const PQ = {key: 'ecd22d601ae361c59608fba5e0e6fce240827de64d35b72caafa58531d883b35', anchor: '41bfe3e7bf0a30c0d5431f22bfa1722bb1a6ec4e8ae27effc5f2b76b54887926'}
-const INTEROP = {cleartopay: '6b5f7841a95a8acebb9a9ffd76d4ce3679249d4c77360a419eb81a924d9a4447', mainsmarker: '65c58e26195e6399bea6b3d34c5c2d160ee7ee5cadfdc1bd5308ac48b32845bc', oraclescout: 'fef1723a32d0e2247e90bbe0eb89ac7fdac30bd09c23fb12c956712344642e79'}
-const tx = (hash, label) => `<a href="${TX}${hash}">${label} <code>${hash.slice(0, 8)}…</code></a>`
+const tx = (hash, label) => `<a href="${TX}${hash}">${label} ↗</a>`
+const base = (hash, label) => `<a href="https://sepolia.basescan.org/tx/${hash}">${label} ↗</a>`
+const sol = (sig, label) => `<a href="https://explorer.solana.com/tx/${sig}?cluster=devnet">${label} ↗</a>`
+const REPO = 'https://github.com/Xx1132/dallopay-concordium-agent'
+
+const ic = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`
+const I = {
+  card: ic('<rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="12" r="2.4"/><path d="M14 10h4M14 14h3"/>'),
+  shield: ic('<path d="M12 3 5 6v6c0 4.2 2.9 7.6 7 9 4.1-1.4 7-4.8 7-9V6l-7-3Z"/><path d="m9 12 2.2 2.2L15.2 10"/>'),
+  bridge: ic('<path d="M3 17h18M5 17V9M19 17V9M5 9c3 4 11 4 14 0M9 17v-5M15 17v-5M12 17v-6"/>'),
+  who: ic('<circle cx="11" cy="8" r="4"/><path d="M3 21c1.5-4 4.5-6 8-6 1.6 0 3.1.4 4.3 1.2"/><path d="M17.5 14.5a2.5 2.5 0 1 1 2.5 2.5c-.6 0-1 .5-1 1v.5M19 21h.01"/>'),
+  replay: ic('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>'),
+  ok: ic('<circle cx="12" cy="12" r="9"/><path d="m8 12 2.8 2.8L16 9.5"/>'),
+  no: ic('<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/>'),
+  flask: ic('<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/><path d="M7.5 15h9"/>'),
+  coin: ic('<circle cx="12" cy="12" r="9"/><path d="M14.5 9.5c-.5-1-1.5-1.5-2.5-1.5-1.5 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1 2-2.5 2c-1 0-2-.5-2.5-1.5M12 6.5v11"/>'),
+  lock: ic('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
+  people: ic('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5 6.5-5s5.5 1.5 6.5 5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.2c2.6-.3 4.6 1.2 5.5 4.3"/>'),
+}
+const chip = (icon, text, tone = '') => `<span class="chip ${tone}">${I[icon]}<span>${text}</span></span>`
+const shot = (src, label, cls = '') => `<figure class="shot ${cls}"><img src="${src}" alt="${label}"><figcaption>${label}</figcaption></figure>`
 
 export function renderDeck({publicUrl}) {
   const live = publicUrl.replace(/\/$/, '')
+  const img = n => `${live}/slides/${n}.jpg`
   const slides = [
-    {kicker: '1 · Problem', title: 'AI agents are starting to pay each other. Who is on the other side?', body: `
-      <div class="cols"><div>
-        <p class="lead">An agent that pays or gets paid must know, <b>before money moves</b>: is the merchant who its badge says, does the receiving address belong to it on every chain, and is the payment the one the invoice asked for?</p>
-        <div class="card">
-        <p><a href="https://dallopay.com">DalloPay</a> moves stablecoins on Base and Solana. This agent puts <b>Concordium identity in front of those payments</b>:</p>
-        <ul><li>x402 payments, payer fee <b>0 CCD</b></li><li>a guard that refuses before a transaction exists, on our invoices and on <b>other teams'</b> sellers</li><li>settlement <b>only</b> to the CIS-8-bound Base / Solana wallet, after a ZK age proof</li><li>anchored audit log, <b>post-quantum</b> receipts (ML-DSA-65)</li></ul></div>
-      </div><figure class="shot"><a href="${live}/"><img src="${live}/demo-hero.jpg" alt="The live demo: hero, four results, one main action, five tabs"></a><figcaption>The live demo: one button runs the whole chain in about 45 seconds. Test networks only.</figcaption></figure></div>`},
-    {kicker: '2 · Payment flow', title: 'Identity-gated: pay on Concordium, settle on Solana / Base', body: `
-      <ol class="flow">
-        <li><b>Invoice</b><span>Guard: CIS-8004 badge from the official registry &lt;12802,0&gt;, Active, card SHA-256 = on-chain hash, payTo = badge owner</span></li>
-        <li><b>HTTP 402</b><span>PAYMENT-REQUIRED (x402 v2, scheme exact, CCD or a PLT), facilitator named as fee payer</span></li>
-        <li><b>Payer signs</b><span>a V1 transaction as <i>sender only</i>; buyer mandate checked before signing</span></li>
-        <li><b>Facilitator</b><span>official @x402/concordium rules, guard again, adds the sponsor signature, submits, waits for finality</span></li>
-        <li><b>Cross-check</b><span>wallet-proxy and the node's TokenTransfer event must agree on sender, recipient, amount, token</span></li>
-        <li><b>Settle cross-chain</b><span>badges, ZK proof and CIS-8 re-checked; live quote; real Base Sepolia settlement, memo = Concordium tx; ML-DSA-65 receipt</span></li>
+    {kicker: 'DalloPay × Concordium', title: '', body: `
+      <div class="cover"><div class="cover-l">
+        ${svg('icon', 104, 'cv')}
+        <h1>Stablecoin payments<br>for AI agents.</h1>
+        <p class="tag">Identity first. Then the money moves.</p>
+        <div class="chips">${chip('coin', '<b>dallopay.com</b> · live payment service', 'ok')}${chip('flask', 'This agent · Concordium testnet')}</div>
+      </div><div class="cover-r">
+        ${shot(img('home'), 'dallopay.com · live')}
+        ${shot(`${live}/demo-hero.jpg`, 'This agent · live demo (testnet)', 'over')}
+      </div></div>`},
+    {kicker: '1 · The problem', title: 'An AI agent pays. Two questions come first.', body: `
+      <div class="two">
+        ${shot(img('pay'), 'Today: a person pays a link (dallopay.com demo mode)', 'tall')}
+        <div class="qs">
+          <div class="q"><div class="qi">${I.who}</div><div><b>Who gets paid?</b><span>${chip('ok', 'CIS-8004 badge + ZK 18+ proof', 'ok')}</span></div></div>
+          <div class="q"><div class="qi">${I.replay}</div><div><b>Can it be replayed?</b><span>${chip('no', 'Refused · HTTP 402', 'bad')}</span></div></div>
+          <p class="say">Concordium answers both <b>before any money moves</b>.</p>
+        </div>
+      </div>`},
+    {kicker: '2 · How it works', title: 'Three steps. One click.', body: `
+      <ol class="pipe">
+        <li><span class="pn">1</span><div class="pi">${svg('mark', 40, 'pm')}</div><b>DalloPay Merchant</b><small>x402 invoice · HTTP 402</small></li>
+        <li><span class="pn">2</span><div class="pi">${I.shield}</div><b>Concordium ZK &amp; Guard</b><small>badge · ZK 18+ · 0 CCD fee</small></li>
+        <li><span class="pn">3</span><div class="pi">${I.bridge}</div><b>Cross-Chain Settlement</b><small>Base + Solana</small></li>
       </ol>
-      <div class="cols"><div class="card"><h3>Refused before any transaction</h3><p>payTo ≠ badge owner → 403 · revoked badge → 403 · foreign registry → 403 · ≥ 100 CCD without ZK proof → 403 · settlement without ZK proof or buyer badge → 403</p><p><b>Anti-replay paywall:</b> a payment that already settled an invoice → 402 <code>payment_replayed</code> · wrong recipient → 402 <code>payment_wrong_recipient</code> · one unit short → 402 <code>payment_insufficient_amount</code> (BigInt)</p></div>
-      <div class="card"><h3>On chain</h3><p>${tx('3b068e1ed058d886f47f8f969fcb255a0a5a046dcba86faa3e40db93f3109f60', '0.01 CCD, payer fee 0')}<br>${tx('08b72311a9924b4fd29237325f9a8f9352d9f61b075ae6fa81db48c9fa65f8c9', '0.5 EUDemo (PLT), payer fee 0')}<br>${tx(SETTLE.source, '0.25 EUDemo by #2008 after a ZK proof')}<br>${base(SETTLE.base, '→ settled on Base Sepolia')} · ${sol(SETTLE.sol, 'Solana devnet')}</p><p class="muted">One click on the live demo. The Base contract settles a payment once; source verified.</p></div></div>`},
-    {kicker: '3 · Registry and the ecosystem', title: 'CIS-8004 and CIS-8, and a guard that works on other teams’ agents too', body: `
-      <div class="cols"><div class="card"><h3>CIS-8004 badge #1776</h3><p>Resolved live through Concordium's hosted Agent Registry MCP and indexer on every check; the agent card is fetched and re-hashed. The official <code>badge-check</code> reports every check true.</p><p>${tx('d4ef4d3ee919e81fe22d76901602294452fc54488ea50bca84986fb6c3194bf0', 'setAgentURI → deployed card')}</p></div>
-      <div class="card"><h3>CIS-8 External Key Registry &lt;12801,0&gt;</h3><p>DalloPay's Base (secp256k1) and Solana (ed25519) settlement keys are registered under the badge owner; <code>owner_of_key</code> must return that owner before DalloPay settles off-Concordium.</p><p>${tx('d8f3adf3cb531c6a10d12abb36ba6af1e36597ca37a9e2ef6ae013dd7958a0ec', 'Base key')}<br>${tx('af61780b8ae146fb3c3820515c5c9b69f6c0c160fc86a45f621bb8fa256e6ced', 'Solana key')}</p></div>
-      <div class="card"><h3>Ecosystem interop</h3><p>Buyer #1981 ran its guard on <b>10 live x402 sellers from other teams</b>: payTo must be the wallet of the agent the seller's own card names. <b>3 paid</b>, <b>6 refused before signing</b>, 1 asked for a buyer proof.</p><p>${tx(INTEROP.cleartopay, 'Clear to Pay #1287')}<br>${tx(INTEROP.mainsmarker, 'MainsMarker #990')}<br>${tx(INTEROP.oraclescout, 'Oracle Scout #1253')}</p><p><b>Production, mainnet badge:</b> our open-source <code>x402-guard</code> verified x402 Doctor (#5120, registry &lt;10082,0&gt;): card bytes = on-chain hash, Base payTo = its CIS-8 key. Its own payee check of DalloPay: pass.</p><p class="muted">Seller #1776 and buyer #1981 also check each other: ${tx('6aceba622b576b064408f59678d2f4c3a2944e0f40d156acc952e6b43ecb7a2e', 'both checks')} · MCP <code>/mcp</code> (14 tools)</p></div></div>`},
-    {kicker: '4 · Identity and accountability', title: 'Zero-knowledge 18+ proof, an Article 12 log signed post-quantum, a kill switch', body: `
-      <div class="cols"><div class="card"><h3>Concordium ID · Verify &amp; Access</h3><p>Invoices of 100 CCD or more need a proof of age ≥ 18. The VerificationRequestV1 is anchored, the VerifiablePresentationV1 is verified against chain, and only the audit-record hash is anchored. No attribute is revealed or stored.</p><p>${tx('712e94e55e256258663ca409f4193f315cc0f802e7d08e1674854611d5166ff8', 'proof verified in the Worker')}</p></div>
-      <div class="card"><h3>Article 12 record keeping, post-quantum</h3><p>Every invoice, refusal, payment and proof is a SHA-256 hash-chained entry; head and Merkle root are anchored with RegisterData. Each anchor and each receipt is signed with <b>ML-DSA-65 (FIPS 204)</b> and Ed25519; the key fingerprint is itself on chain. OpenSSL verifies them, no DalloPay code needed. <b>One click exports the whole evidence bundle</b>, and any receipt has a <b>Merkle inclusion proof</b> checked in the browser against the root on chain.</p><p>${tx(PQ.anchor, 'anchor, ML-DSA-65 signed')}<br>${tx(PQ.key, 'PQ key pinned on chain')}</p></div>
-      <div class="card"><h3>Kill switch (Art. 14)</h3><p><b>The badge is the switch.</b> Test seller #2012 was paid and settled while Active; its owner revoked the badge on chain, and 6 s later its invoice, x402 offer and Base + Solana settlement were refused. Nothing signed.</p><p>${tx('638bee989ac2ebdf0e6e1a8da37327c9d578856a6a7cfc6ea6d4b2ca2f93e43f', 'the revoke of #2012')}</p><p class="muted">Plus an operator halt for every money path: ${tx('ff074da90b9c22782cab573eafd775b6d44c1fac1473987c0583b27426ee7cda', 'drill anchored')}</p></div></div>`},
-    {kicker: '5 · Evidence', title: 'What a judge can re-check, not what we claim', body: `
-      <div class="cols"><div class="card"><h3>In one agent</h3><ul class="checks">
-        <li>x402 v2 + V1 sponsored tx, in CCD <b>and a PLT</b> (EUDemo)</li><li>Guard before any transaction exists; a used payment → <b>402 payment_replayed</b></li><li><b>Identity-gated cross-chain settlement</b>: real Base Sepolia and Solana devnet txs at a live quote</li><li>ZK 18+ gate, proof verified on chain</li><li>Audit log anchored, <b>ML-DSA-65 signed</b>, one-click Art. 12 evidence export</li><li>Agents check <b>each other’s</b> badge; buyer #2008 has its own identity</li><li>Guard on <b>10 other teams'</b> sellers: 3 paid, 6 refused</li><li><b>Badge kill switch</b>: one revoke stops 3 chains · operator halt</li><li><b>x402 Doctor: verified</b>, incl. a seller ZK proof (adult, ID valid, outside embargo)</li><li>Pay or pin a card hash <b>with your own Concordium wallet</b>, one click</li><li>92 tests, threat model, OpenAPI 3.1, CI + 20 live checks every 6 h</li><li><b>One line, any seller:</b> <code>npx github:Xx1132/dallopay-concordium-agent check &lt;url&gt;</code> · also a GitHub Action</li></ul></div>
-      <div class="card"><h3>Testnet transactions</h3><p class="txs">
-        ${tx(SETTLE.source, 'payment (EUDemo) before settlement')}<br>
-        ${base(SETTLE.base, 'its settlement on Base Sepolia')} · ${sol(SETTLE.sol, 'Solana devnet')}<br>
-        ${tx(SETTLE.zk, 'ZK 18+ result for that settlement')}<br>
-        ${tx(PQ.key, 'ML-DSA-65 key pinned on chain')}<br>
-        ${tx(INTEROP.mainsmarker, 'paid another team: MainsMarker')}<br>
-        ${tx('3b068e1ed058d886f47f8f969fcb255a0a5a046dcba86faa3e40db93f3109f60', 'x402 payment, CCD')}<br>
-        ${tx('6aceba622b576b064408f59678d2f4c3a2944e0f40d156acc952e6b43ecb7a2e', 'x402 payment, both agents’ badges checked')}<br>
-        ${tx('08b72311a9924b4fd29237325f9a8f9352d9f61b075ae6fa81db48c9fa65f8c9', 'x402 payment, EUDemo')}<br>
-        ${tx('168b2c1438163896a35aa8893d0ff8db0472c1e6ad248ca0e910135b9817dcb9', 'paid from a wallet, invoice id as memo')}<br>
-        ${tx('d8f3adf3cb531c6a10d12abb36ba6af1e36597ca37a9e2ef6ae013dd7958a0ec', 'CIS-8 Base key')}<br>
-        ${tx('d4ef4d3ee919e81fe22d76901602294452fc54488ea50bca84986fb6c3194bf0', 'badge card anchor')}</p>
-        <p class="muted">Anyone can pay an invoice from their own wallet on the live demo.</p></div></div>`},
-    {kicker: '6 · Path to mainnet', title: 'From testnet to DalloPay production', body: `
-      <ol class="road">
-        <li><b>Network profile</b> mainnet genesis, CIS-8004 / CIS-8 addresses and hosted registry, pinned and checked at start</li>
-        <li><b>Sponsor operations</b> treasury-funded facilitator, per-merchant fee budgets, sponsor key in HSM/KMS, kill switch wired to alerting</li>
-        <li><b>Merchants</b> mainnet identities, badges and CIS-8 links for real Base and Solana payout wallets; no settlement without an active link</li>
-        <li><b>Stablecoins</b> PLT stablecoins through the same sponsored tokenUpdate path already used for EUDemo; the Base leg's test dollar becomes USDC from DalloPay's treasury, at the same kind of quote</li>
-        <li><b>Identity</b> Concordium ID app for holders, per-merchant Verify &amp; Access policies (age, residence)</li>
-        <li><b>Records</b> durable audit storage with retention, anchored on a schedule and after each settlement</li>
-      </ol>
-      <p class="muted">What is verified on testnet today and what each mainnet step still needs, without overclaiming: <a href="https://github.com/Xx1132/dallopay-concordium-agent/blob/main/docs/MAINNET.md">docs/MAINNET.md</a></p>
-      <p class="links"><a href="${live}/">Live demo</a> · <a href="${live}/api/health">live health</a> · <a href="${live}/mcp">/mcp</a> · <a href="${live}/.well-known/agent-card.json">agent card</a> · <a href="https://github.com/Xx1132/dallopay-concordium-agent">code</a></p>`}
+      ${shot(img('receipt'), 'Every gate ✓ · both chains settled · post-quantum signed', 'crop')}
+      <p class="verify">Verify: ${tx(RUN.source, 'Concordium payment')} · ${base(RUN.base, 'Base Sepolia')} · ${sol(RUN.sol, 'Solana devnet')}</p>`},
+    {kicker: '3 · Live proof', title: 'Settled on real chains.', body: `
+      <div class="chips big">${chip('ok', '0 CCD payer fee', 'ok')}${chip('ok', 'Only to badge-bound wallets', 'ok')}${chip('ok', 'Memo = the Concordium payment', 'ok')}</div>
+      <div class="collage">${shot(img('base'), 'Base Sepolia · Success')}${shot(img('solana'), 'Solana devnet · memo names the Concordium payment', 'over')}</div>
+      <p class="verify">Verify: ${base(RUN.base, 'Base Sepolia tx')} · ${sol(RUN.sol, 'Solana devnet tx')}</p>`},
+    {kicker: '4 · Attacks', title: 'Attacks are refused before money moves.', body: `
+      <div class="tiles">
+        <div class="tile bad">${I.no}<b>Replay</b><span>402 · payment_replayed</span></div>
+        <div class="tile bad">${I.no}<b>1 unit short</b><span>402 · insufficient_amount</span></div>
+        <div class="tile bad">${I.no}<b>Wrong payee</b><span>402 · wrong_recipient</span></div>
+        <div class="tile ok">${I.ok}<b>Sent to chain</b><span>nothing</span></div>
+      </div>
+      ${shot(img('attacks'), 'Live: 3 of 3 attempts refused')}`},
+    {kicker: '5 · Trust', title: 'Anyone can check it.', body: `
+      <div class="two even">
+        <div class="stack">${shot(img('merkle'), 'Merkle proof · checked in your browser against Concordium')}${shot(img('export'), 'EU AI Act Art. 12 export · ML-DSA-65 + Ed25519 signed')}</div>
+        ${shot(img('doctor'), 'x402 Doctor (independent) · verified')}
+      </div>
+      <p class="verify">Verify: ${tx(PQ.anchor, 'signed anchor')} · ${tx(PQ.key, 'post-quantum key on chain')} · <a href="https://x402-doctor.fizzl.eu">x402 Doctor ↗</a></p>`},
+    {kicker: '6 · Open source', title: 'One line checks any x402 seller.', body: `
+      <div class="two wide">
+        ${shot(img('npx'), 'npx x402-guard · a production seller with a mainnet badge · PASS')}
+        <div class="stack">
+          ${shot(img('action'), 'Same guard as a GitHub Action')}
+          <div class="stat"><div class="sn">10</div><div><b>other teams' sellers checked</b><span>${chip('ok', '3 paid', 'ok')}${chip('no', '6 refused before signing', 'bad')}</span></div></div>
+        </div>
+      </div>
+      <p class="verify"><code>npx github:Xx1132/dallopay-concordium-agent check &lt;url&gt;</code> · zero dependencies</p>`},
+    {kicker: '7 · In numbers', title: 'Built, tested, re-checkable.', body: `
+      <div class="nums">
+        <div class="num"><b>0</b><span>CCD payer fee</span></div>
+        <div class="num"><b>3</b><span>chains: Concordium · Base · Solana</span></div>
+        <div class="num"><b>402</b><span>for every replay</span></div>
+        <div class="num"><b>1</b><span>badge revoke stops all 3 chains</span></div>
+        <div class="num"><b>92</b><span>tests · 20 live checks every 6 h</span></div>
+        <div class="num"><b>PQ</b><span>ML-DSA-65 signed receipts</span></div>
+      </div>
+      <div class="next"><span class="nl">Next → mainnet</span>${chip('card', 'Mainnet badges')}${chip('lock', 'Sponsor key in HSM')}${chip('coin', 'USDC &amp; PLT stablecoins')}${chip('people', 'Concordium ID app')}</div>
+      <p class="links"><a href="${live}/">Live demo</a> · <a href="${REPO}">Code</a> · <a href="https://dallopay.com">dallopay.com</a> · <a href="${REPO}/blob/main/docs/MAINNET.md">Mainnet plan</a></p>`}
   ]
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DalloPay Trusted Payment Agent — Pitch deck</title>
 <link rel="icon" href="${FAVICON}">
 <style>
-:root{--bg:#0b1020;--panel:#121a33;--line:#233056;--text:#e7ecff;--muted:#93a0c8;--ok:#3ccf91;--accent:#6aa8ff}
-*{box-sizing:border-box}html{scroll-snap-type:y mandatory}body{margin:0;background:var(--bg);color:var(--text);font:17px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-.slide{min-height:100vh;scroll-snap-align:start;padding:5vh 6vw;display:flex;flex-direction:column;gap:2.2vh;border-bottom:1px solid var(--line)}
-.shead{display:flex;align-items:center;justify-content:space-between;gap:24px}.sbrand{display:flex;align-items:center;gap:10px;font-size:18px;letter-spacing:-.03em;white-space:nowrap}.sbrand svg{border-radius:8px;flex:0 0 auto}.sbrand span{font-size:14px;color:var(--muted,#8ea2c4);letter-spacing:0;font-weight:500}#s1 .sbrand{font-size:24px}#s1 .sbrand svg{border-radius:11px}
-.kicker{color:var(--accent);font-weight:600;letter-spacing:.04em;text-transform:uppercase;font-size:14px}
-h2{margin:0;font-size:clamp(26px,3.2vw,42px);line-height:1.15;max-width:28ch}h3{margin:0 0 8px;font-size:18px}
-.lead{font-size:clamp(18px,1.6vw,22px)}.muted{color:var(--muted);font-size:14px}
-.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px;align-items:start}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px}.card p{margin:.4em 0}
-a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}code{font:13px ui-monospace,Consolas,monospace;color:var(--muted)}
-ul,ol{margin:.4em 0;padding-left:1.2em}li{margin:.25em 0}
-.flow{list-style:none;padding:0;display:grid;grid-template-columns:repeat(6,1fr);gap:10px;counter-reset:s}
-.flow li{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:12px;padding:12px;font-size:14px;display:flex;flex-direction:column;gap:6px}
-.flow b{font-size:16px}.checks{list-style:none;padding:0}.checks li::before{content:'✔ ';color:var(--ok)}
-.txs{font-size:14px;line-height:1.9}.road li{margin:.6em 0}.road b{display:inline-block;min-width:11em;color:var(--accent)}
-.links{font-size:18px}.shot{margin:0}.shot img{display:block;width:100%;height:auto;border-radius:14px;border:1px solid var(--line)}.shot figcaption{margin-top:8px;color:var(--muted);font-size:14px}.nav{position:fixed;right:18px;bottom:14px;color:var(--muted);font-size:13px}
-@media (max-width:900px){.flow{grid-template-columns:1fr}}
-@media print{@page{size:13.333in 7.5in;margin:0}html{scroll-snap-type:none}body{font-size:15px}.slide{height:7.5in;min-height:0;page-break-after:always;break-after:page;overflow:hidden;padding:.45in .6in;gap:.18in;border:0}.nav{display:none}}
+:root{--bg:#071226;--panel:#0f1c38;--line:rgba(214,228,255,.14);--text:#eef3ff;--muted:#9fb0d4;--ok:#4ade80;--bad:#fb7185;--accent:#8fb4ff}
+*{box-sizing:border-box}html{scroll-snap-type:y mandatory}body{margin:0;background:var(--bg);color:var(--text);font:18px/1.45 'Segoe UI',system-ui,-apple-system,Roboto,sans-serif}
+.slide{height:100vh;min-height:620px;scroll-snap-align:start;padding:3.6vh 5vw 5vh;display:flex;flex-direction:column;gap:2.2vh;border-bottom:1px solid var(--line);overflow:hidden;position:relative;background:radial-gradient(1100px 620px at 80% -12%,rgba(37,99,235,.24),transparent 62%)}
+.shead{display:flex;align-items:center;justify-content:space-between;gap:24px}.sbrand{display:flex;align-items:center;gap:10px;font-size:18px;letter-spacing:-.03em;white-space:nowrap}.sbrand svg{border-radius:8px;flex:0 0 auto}
+.kicker{color:var(--accent);font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:15px}
+h2{margin:0;font-size:clamp(34px,4.2vw,58px);line-height:1.05;letter-spacing:-.02em;font-weight:800}
+.foot{position:absolute;left:5vw;right:5vw;bottom:1.6vh;display:flex;justify-content:space-between;color:var(--muted);font-size:13px}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}code{font:15px 'Cascadia Mono',Consolas,monospace;color:#cfe0ff}
+.chips{display:flex;flex-wrap:wrap;gap:10px}.chips.big .chip{font-size:20px;padding:10px 18px}
+.chip{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;background:rgba(143,180,255,.1);border:1px solid rgba(143,180,255,.28);font-size:16px;font-weight:600;white-space:nowrap}
+.chip svg{width:20px;height:20px;flex:0 0 auto}.chip.ok{background:rgba(74,222,128,.1);border-color:rgba(74,222,128,.35)}.chip.ok svg{color:var(--ok)}.chip.bad{background:rgba(251,113,133,.1);border-color:rgba(251,113,133,.38)}.chip.bad svg{color:var(--bad)}
+.shot{margin:0;display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0}.shot img{display:block;width:auto;height:auto;max-width:100%;max-height:var(--mh,52vh);border-radius:14px;border:1px solid var(--line);box-shadow:0 18px 50px rgba(0,0,0,.45)}.shot figcaption{color:var(--muted);font-size:15px;font-weight:600}
+.shot.tall{--mh:64vh}
+#s3{--mh:50vh}#s5{--mh:48vh}#s6{--mh:40vh}#s7 .two>.shot{--mh:60vh}#s7 .stack .shot{--mh:34vh}
+.two{display:grid;grid-template-columns:auto 1fr;gap:4vw;align-items:center;flex:1;min-height:0}.two.even{grid-template-columns:1fr 1fr;align-items:start;flex:0 1 auto}.two.wide{grid-template-columns:1.35fr 1fr;align-items:start;flex:0 1 auto}
+.collage{position:relative;padding-bottom:17vh;--mh:none}.collage>.shot:first-child{width:min(56%,82vh)}.collage>.over{position:absolute;right:0;top:15vh;width:min(50%,80vh)}.collage>.over img{border:2px solid rgba(143,180,255,.45)}
+.cover{display:grid;grid-template-columns:1fr 1.1fr;gap:4vw;align-items:center;flex:1}.cover-l svg{border-radius:24px;box-shadow:0 14px 40px rgba(0,0,0,.5)}
+.cover h1{font-size:clamp(44px,5.4vw,78px);line-height:1.02;letter-spacing:-.03em;margin:28px 0 12px;font-weight:800}.cover .tag{font-size:clamp(22px,2vw,30px);color:#c9d8f2;margin:0 0 26px}
+.cover-r{position:relative;padding-bottom:14vh}.cover-r .over{position:absolute;width:60%;right:-1vw;bottom:0}.cover-r .over img{border:2px solid rgba(143,180,255,.45)}
+.qs{display:flex;flex-direction:column;gap:22px}.q{display:flex;gap:20px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:22px 26px}
+.q b{display:block;font-size:clamp(26px,2.6vw,38px);margin-bottom:10px;letter-spacing:-.01em}.qi{width:72px;height:72px;border-radius:18px;background:rgba(143,180,255,.12);display:grid;place-items:center;color:var(--accent);flex:0 0 auto}.qi svg{width:40px;height:40px}
+.say{font-size:24px;color:#c9d8f2;margin:4px 0 0}
+.pipe{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:56px}
+.pipe li{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px 22px;display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:16px;align-items:center}
+.pipe li:not(:last-child)::after{content:'';position:absolute;right:-44px;top:50%;width:32px;height:3px;background:var(--accent);border-radius:2px}
+.pipe li:not(:last-child)::before{content:'';position:absolute;right:-46px;top:calc(50% - 7px);border:8px solid transparent;border-left:11px solid var(--accent);border-right:0}
+.pipe .pn{position:absolute;top:-12px;left:-12px;width:30px;height:30px;border-radius:50%;background:#2563eb;display:grid;place-items:center;font-weight:800;font-size:15px}
+.pipe .pi{grid-row:1/3;width:60px;height:60px;border-radius:16px;background:rgba(143,180,255,.12);display:grid;place-items:center;color:var(--accent)}.pipe .pi svg{width:34px;height:34px}
+.pipe b{font-size:22px}.pipe small{color:var(--muted);font-size:16px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.tile{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:18px 12px;border-radius:18px;border:1px solid var(--line);background:var(--panel)}
+.tile svg{width:44px;height:44px}.tile b{font-size:24px}.tile span{color:var(--muted);font-size:15px;font-family:'Cascadia Mono',Consolas,monospace}
+.tile.bad svg{color:var(--bad)}.tile.bad{border-color:rgba(251,113,133,.35)}.tile.ok svg{color:var(--ok)}.tile.ok{border-color:rgba(74,222,128,.35)}
+.stack{display:flex;flex-direction:column;gap:22px}.stat{display:flex;gap:20px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px 22px}
+.sn{font-size:72px;font-weight:800;line-height:1;color:var(--accent)}.stat b{display:block;font-size:22px;margin-bottom:10px}.stat span{display:flex;gap:8px;flex-wrap:wrap}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}.next{margin-top:1vh}.num{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:34px 32px}
+.num b{display:block;font-size:clamp(56px,6.4vw,104px);line-height:1;font-weight:800;color:var(--accent);letter-spacing:-.03em}.num span{display:block;margin-top:12px;font-size:23px;color:#d6e2fb}
+.next{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.nl{font-weight:800;font-size:20px;margin-right:6px}
+.verify{margin:0;color:var(--muted);font-size:15px}.links{margin:0;font-size:22px;font-weight:600}
+@media (max-width:900px){.slide{height:auto;min-height:100vh}.two,.two.even,.two.wide,.cover,.pipe,.tiles,.nums{grid-template-columns:1fr}.pipe li:not(:last-child)::after,.pipe li:not(:last-child)::before{display:none}.cover-r .over,.collage>.over{position:static;width:100%}.collage>.shot:first-child{width:100%}.collage{padding:0}.cover-r{padding:0}.foot{position:static}.shot img{height:auto!important;max-height:none!important}}
+@media print{@page{size:13.333in 7.5in;margin:0}html{scroll-snap-type:none}.slide{height:7.5in;min-height:0;page-break-after:always;break-after:page;padding:.38in .55in .45in;gap:.17in;border:0}.foot{bottom:.16in;left:.55in;right:.55in}#s3{--mh:44vh}#s5{--mh:42vh}.num{padding:20px 24px}.num b{font-size:60px}.num span{font-size:18px}.nums{gap:16px}}
 </style></head><body>
-${slides.map((s, i) => `<section class="slide" id="s${i + 1}"><div class="shead"><div class="kicker">${s.kicker}</div><div class="sbrand">${svg('icon', i ? 30 : 44, 's' + i)}<b>DalloPay</b>${i ? '' : '<span>Trusted Payment Agent · Concordium</span>'}</div></div><h2>${s.title}</h2>${s.body}</section>`).join('\n')}
-<div class="nav">← → or PageUp / PageDown · <a href="/">live demo</a></div>
+${slides.map((s, i) => `<section class="slide" id="s${i + 1}"><div class="shead"><div class="kicker">${s.kicker}</div><div class="sbrand">${svg('icon', 30, 's' + i)}<b>DalloPay</b></div></div>${s.title ? `<h2>${s.title}</h2>` : ''}${s.body}<div class="foot"><span>Test networks: Concordium testnet · Base Sepolia · Solana devnet</span><span>${i ? '' : '← → to move · '}${i + 1} / ${slides.length}</span></div></section>`).join('\n')}
 <script>
 const s=[...document.querySelectorAll('.slide')];const cur=()=>{let b=0,d=1e9;s.forEach((x,i)=>{const t=Math.abs(x.getBoundingClientRect().top);if(t<d){d=t;b=i}});return b}
 addEventListener('keydown',e=>{const k=e.key;let d=0;if(k==='ArrowRight'||k==='ArrowDown'||k==='PageDown'||k===' ')d=1;if(k==='ArrowLeft'||k==='ArrowUp'||k==='PageUp')d=-1;if(!d)return;e.preventDefault();s[Math.max(0,Math.min(s.length-1,cur()+d))].scrollIntoView({behavior:'smooth'})})
