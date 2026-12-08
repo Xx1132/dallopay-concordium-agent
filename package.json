@@ -1,8 +1,10 @@
 {
   "name": "dallopay-concordium-agent",
-  "version": "0.1.0",
-  "description": "DalloPay Trusted Payment Agent for Concordium Trusted Agents Hackathon",
+  "version": "0.2.0",
+  "description": "DalloPay Trusted Payment Agent for Concordium: x402 payments with identity checks, and x402-guard, a read-only guard for any x402 seller",
   "bin": {
+    "dallopay-concordium-agent": "bin/cli.mjs",
+    "x402-guard": "packages/guard/cli.mjs",
     "dallopay-verify": "scripts/verify.mjs"
   },
   "scripts": {
@@ -18,7 +20,10 @@
     "pay:x402": "node scripts/pay-x402.mjs",
     "smoke:live": "node scripts/smoke-live.mjs",
     "verify:live": "node scripts/verify.mjs",
-    "interop:run": "node scripts/interop-run.mjs"
+    "interop:run": "node scripts/interop-run.mjs",
+    "guard": "node packages/guard/cli.mjs",
+    "verify:audit": "node scripts/verify-audit.mjs",
+    "verify:proof": "node scripts/verify-proof.mjs"
   },
   "repository": {
     "type": "git",
@@ -49,5 +54,9 @@
   "devDependencies": {
     "solc": "^0.8.30",
     "wrangler": "^4.171.1"
+  },
+  "exports": {
+    "./guard": "./packages/guard/x402-guard.mjs",
+    "./package.json": "./package.json"
   }
 }

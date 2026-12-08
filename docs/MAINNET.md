@@ -32,7 +32,9 @@ transactions listed in the [README](../README.md#testnet-evidence-december-7-202
 | Kill switch | A revoked seller badge stops its invoices, x402 offers and both settlement legs; operator halt for every money path | Test seller #2012, revoked on chain by its owner |
 | Record keeping | SHA-256 hash-chained log, head and Merkle root anchored with `RegisterData`, each anchor and receipt signed with ML-DSA-65 and Ed25519 | `GET /api/audit/export` and `scripts/verify-audit.mjs` |
 | Live status | Badge, Concordium node and relay path checked live | `GET /api/health` (the strip in the page header) |
-| Tests | 75 offline tests with real signatures, including replay and tamper attacks; live smoke check every 6 hours | `npm test`, `npm run smoke:live` |
+| Merkle inclusion proofs | One receipt proven to be a leaf under a root registered on chain, checked by a third party | `GET /api/audit/merkle-proof`, `scripts/verify-proof.mjs`, the demo page (reads the wallet-proxy itself) |
+| Seller guard as a tool | `x402-guard` (CLI, library, GitHub Action): any x402 endpoint, testnet or mainnet badges, read-only | `npx github:Xx1132/dallopay-concordium-agent check <url>` |
+| Tests | 85 offline tests with real signatures, including replay and tamper attacks; 18 live smoke checks and the repository's own action every 6 hours | `npm test`, `npm run smoke:live`, CI |
 
 ## 3. What testnet does not prove
 
@@ -55,7 +57,7 @@ Status words: **Done on testnet** (works today, needs the mainnet value), **To b
 | Step | Status |
 | --- | --- |
 | One network profile in `src/config.js`: genesis hash, CAIP-2 id, node, wallet-proxy, explorer. The genesis hash is checked before a node is trusted | Done on testnet |
-| Mainnet addresses of the CIS-8004 and CIS-8 registries and of the hosted Agent Registry service | **To confirm** with Concordium. We have only used the testnet deployments `<12802,0>` and `<12801,0>` |
+| Mainnet addresses of the CIS-8004 and CIS-8 registries | **Read, not used.** Concordium's hosted Agent Registry serves mainnet agents under `<10082,0>` (CIS-8004) and `<10081,0>` (CIS-8); `x402-guard` pins them and has verified a mainnet agent's card and payee (x402 Doctor, #5120). We hold no mainnet badge and have sent no mainnet transaction |
 | V1 sponsored transactions on mainnet (the payer-pays-0 path depends on them) | **To confirm** on the mainnet protocol version at launch |
 | Refuse to start if the profile and the node disagree | To build. Today the genesis hash is compared whenever status or health is read |
 
@@ -110,8 +112,8 @@ Status words: **Done on testnet** (works today, needs the mainnet value), **To b
 
 ## 5. Order of work
 
-1. Confirm the four open mainnet facts in section 4 (registry addresses, sponsored transactions, PLT
-   list rules, identity providers).
+1. Confirm the open mainnet facts in section 4 (sponsored transactions, PLT list rules, identity
+   providers) and register a mainnet badge in the registry we already read.
 2. Keys into a KMS, separate accounts, sponsor budgets and monitoring.
 3. Security review. No mainnet value before it is done.
 4. Mainnet profile with one merchant (DalloPay itself), small limits, CCD and one PLT, no cross-chain leg.

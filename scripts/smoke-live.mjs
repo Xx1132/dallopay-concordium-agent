@@ -3,6 +3,8 @@
 import { createHash } from 'node:crypto'
 import { ANCHORED_CARD, DALLOPAY, TESTNET } from '../src/config.js'
 import { verifyBundle } from './verify-audit.mjs'
+import { verifyProof } from './verify-proof.mjs'
+import { checkCard } from '../packages/guard/x402-guard.mjs'
 
 const base = (process.env.AGENT_URL ?? ANCHORED_CARD.publicUrl).replace(/\/$/, '')
 const results = []
@@ -88,6 +90,26 @@ await check('replay_ledger', async () => {
   const s = await (await get('/api/status')).json()
   if (!(s.replayLedger?.proofs > 0)) throw Error('the replay ledger is empty')
   return s.replayLedger
+})
+// The one-byte card check, read from the registry now (not from a constant in this repository).
+await check('card_bytes_equal_on_chain_hash', async () => {
+  const r = await checkCard({agentId: DALLOPAY.agentId, network: 'testnet', url: base + '/.well-known/agent-card.json'})
+  if (r.verdict !== 'PASS') throw Error('x402-guard card: ' + r.code + ' ' + (r.checks.find(c => !c.pass)?.detail ?? ''))
+  return {sha256: r.card.sha256, bytes: r.card.bytes}
+})
+// The latest paid invoice's receipt is a leaf under a Merkle root registered on Concordium.
+await check('merkle_inclusion_proof', async () => {
+  const paid = (await (await get('/api/invoices')).json()).find(i => i.status === 'PAID')
+  if (!paid) throw Error('no paid invoice among the recent ones')
+  const proof = await (await get('/api/audit/merkle-proof?id=' + paid.id)).json()
+  const v = await verifyProof(proof)
+  if (!v.ok) throw Error('proof does not verify: ' + v.checks.filter(c => !c.pass).map(c => c.label).join('; ').slice(0, 300))
+  return {invoice: paid.id, entry: proof.entry.seq, treeSize: proof.treeSize, anchor: proof.anchor.txHash}
+})
+await check('openapi_served', async () => {
+  const doc = await (await get('/openapi.json')).json()
+  if (doc.openapi !== '3.1.0' || Object.keys(doc.paths).length < 40) throw Error('unexpected OpenAPI document')
+  return {paths: Object.keys(doc.paths).length}
 })
 await check('settlements_listed', async () => (await (await get('/api/settlements')).json()).length)
 for (const r of results) console.log(`${r.pass ? 'PASS' : 'FAIL'} ${r.id} ${JSON.stringify(r.detail)}`)

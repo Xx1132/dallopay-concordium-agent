@@ -14,6 +14,11 @@ networks (Concordium testnet, Base Sepolia, Solana devnet) with test tokens.
 - Audit evidence bundle (EU AI Act Art. 12): https://dallopay-concordium-agent.nanna5934.workers.dev/api/audit/export
 - Live health (badge, Concordium node, cross-chain relayer): https://dallopay-concordium-agent.nanna5934.workers.dev/api/health
 - Mainnet go-live plan: https://github.com/Xx1132/dallopay-concordium-agent/blob/main/docs/MAINNET.md
+- Threat model (attack, defense code, test): https://github.com/Xx1132/dallopay-concordium-agent/blob/main/docs/THREAT_MODEL.md
+- OpenAPI 3.1: https://dallopay-concordium-agent.nanna5934.workers.dev/openapi.json
+- x402-guard, the open-source CLI / SDK / GitHub Action: https://github.com/Xx1132/dallopay-concordium-agent/blob/main/packages/guard/README.md · one line: `npx github:Xx1132/dallopay-concordium-agent check <url>`
+- Merkle inclusion proof of a receipt: https://dallopay-concordium-agent.nanna5934.workers.dev/api/audit/merkle-proof?id=DP-df8f0cc2-e6f1-4bc3-be8c-e105bcad3663
+- Production interop record (x402 Doctor, Concordium mainnet agent #5120): https://github.com/Xx1132/dallopay-concordium-agent/blob/main/docs/proof/x402-doctor-interop.json
 - Kill-switch state and evidence, live: https://dallopay-concordium-agent.nanna5934.workers.dev/api/kill-switch
 - Code: https://github.com/Xx1132/dallopay-concordium-agent
 - Remote MCP (Streamable HTTP, POST, 14 tools): https://dallopay-concordium-agent.nanna5934.workers.dev/mcp
@@ -137,6 +142,43 @@ The header shows three live checks: `Agent #1776 Badge Valid`, `Testnet RPC`, `C
 (`GET /api/health`). `docs/MAINNET.md` lists what is verified on testnet, what testnet does not prove,
 and what wallets, the fee sponsor and PLT still need before mainnet. It makes no mainnet claim.
 
+### 2.9 x402-guard: an open-source CLI, SDK and GitHub Action
+
+The buyer-side guard is now a standalone tool: one file with no dependencies
+(`packages/guard/x402-guard.mjs`), a CLI (`npx github:Xx1132/dallopay-concordium-agent check <url>`, or
+`curl … | node` with nothing installed), a library import, and a GitHub Action (`uses:
+Xx1132/dallopay-concordium-agent@main`). It checks any x402 endpoint: HTTP 402 with x402 v2, the agent
+card at the seller's origin, the CIS-8004 badge on Concordium testnet or mainnet, the SHA-256 of the card
+bytes against the on-chain hash (one changed byte fails), and each `payTo` against what the registry
+vouches for (the agent wallet, or the address of the key the badge binds in CIS-8). The live demo runs
+the same file at `POST /api/guard/check`, and this repository's CI runs the action on itself.
+
+### 2.10 Merkle inclusion proofs, checked by the reader
+
+Audit entries are the leaves of a SHA-256 Merkle tree whose root every anchor registers on Concordium
+with `RegisterData`. `GET /api/audit/merkle-proof?id=` returns one entry (for an invoice: its payment
+receipt), its sibling path and the anchor. The demo page recomputes the leaf and the root with WebCrypto
+and reads the anchor transaction from the Concordium wallet-proxy itself; `scripts/verify-proof.mjs` does
+the same from a terminal with no DalloPay code.
+
+### 2.11 Live interop with a production service, and the one-byte card check
+
+x402-guard was run against x402 Doctor, a production x402 service whose agent badge (#5120) is in the
+Concordium mainnet registry `<10082,0>`: PASS. Its card bytes hash to the on-chain value, and its Base
+`payTo` is the address of the key its badge binds in CIS-8. In the other direction x402 Doctor's own free
+checks of a live DalloPay invoice returned payee check pass and badge valid. Both directions are
+read-only; nothing was paid and no mainnet transaction was sent. In our own CI, the bytes served at
+`/.well-known/agent-card.json` must hash to the `metadata_hash` stored on chain for badge #1776, on every
+push and every 6 hours.
+
+### 2.12 Threat model, OpenAPI, README
+
+`docs/THREAT_MODEL.md` lists each attack (replay, recipient swap, forged or revoked badge, expired
+invoice and more) with the defending code and the test that proves it, and the limits that are not
+defended today. `/openapi.json` describes the public API (OpenAPI 3.1, 43 paths; a test checks every
+path is routed). The README was rewritten around the one-line CLI, the architecture, the threat model
+and a plain testnet / mainnet table.
+
 ## 3. Transactions
 
 Anti-replay paywall and audit evidence (December 8, 2026, the run in the demo video):
@@ -206,7 +248,7 @@ payments.
 
 ## 4. Tests and verification
 
-- `npm test`: 75 tests, 75 pass (offline; real Ed25519 and ML-DSA-65 signatures and the official
+- `npm test`: 85 tests, 85 pass (offline; real Ed25519 and ML-DSA-65 signatures and the official
   `@x402/concordium` facilitator rules; only the networks are replaced). They include an attack bench
   (tampered amount, swapped recipient, forged signature, self-payment, underpayment, PLT paid in CCD,
   foreign sponsor, expired invoice, raced double payment, reused signature; each asserts that nothing
@@ -222,10 +264,12 @@ payments.
   mismatch; the ledger across a restart; the replay demo; the evidence bundle accepted by the outside
   verifier and rejected after an edited entry, a removed entry, a forged manifest, a swapped anchor and
   changed bytes on chain; the three health lights failing independently.
-- CI runs the tests on every push and a GET-only check of the deployed agent every 6 hours: 15 checks
+- CI runs the tests on every push and a GET-only check of the deployed agent every 6 hours: 18 checks
   (card hash vs on-chain anchor, official badge-check, audit chain, x402 and MCP endpoints, the on-chain
   PQ key anchor, the latest anchor's ML-DSA-65 signature, the interop record, settlements, the three health lights, the evidence bundle checked by the outside
-  verifier, the replay ledger).
+  verifier, the replay ledger, the one-byte card check read from the registry, a Merkle inclusion proof
+  of the latest receipt, the OpenAPI document). A third CI job runs this repository's own GitHub Action:
+  the card check and x402-guard on a fresh live invoice.
 - `scripts/verify.mjs` against the deployed agent: every check passes, including the Base Sepolia
   `Settlement` event and the Solana devnet transfer read from public nodes.
 - On December 8, 2026 (KST) a Playwright run on the deployed, redesigned page clicked every tab: the

@@ -1,0 +1,35 @@
+{
+  "name": "@dallopay/x402-guard",
+  "version": "0.2.0",
+  "description": "Check an x402 seller before an agent pays it: HTTP 402, agent card, Concordium CIS-8004 badge, card hash, vouched payTo. Read-only, no dependencies.",
+  "type": "module",
+  "main": "./x402-guard.mjs",
+  "exports": {
+    ".": "./x402-guard.mjs"
+  },
+  "bin": {
+    "x402-guard": "./cli.mjs"
+  },
+  "files": [
+    "x402-guard.mjs",
+    "cli.mjs",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "x402",
+    "concordium",
+    "cis-8004",
+    "agent",
+    "payments",
+    "guard"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Xx1132/dallopay-concordium-agent.git",
+    "directory": "packages/guard"
+  },
+  "dependencies": {}
+}

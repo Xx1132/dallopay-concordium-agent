@@ -32,3 +32,31 @@ jobs:
       - run: node scripts/smoke-live.mjs
         env:
           AGENT_URL: https://dallopay-concordium-agent.nanna5934.workers.dev
+  guard:
+    # This repository's own GitHub Action (action.yml), used the way another team would use it:
+    # the one-byte agent card check against the on-chain hash, then x402-guard on a live paid endpoint.
+    runs-on: ubuntu-latest
+    env:
+      AGENT_URL: https://dallopay-concordium-agent.nanna5934.workers.dev
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Agent card bytes equal the metadata hash on chain (badge 1776)
+        uses: ./
+        with:
+          command: card
+          agent-id: '1776'
+          network: testnet
+          url: https://dallopay-concordium-agent.nanna5934.workers.dev/.well-known/agent-card.json
+      - name: A fresh invoice to check
+        id: invoice
+        run: |
+          url=$(curl -fsS -X POST "$AGENT_URL/api/invoices" -H 'content-type: application/json' -d '{"amount":"0.01","description":"CI: x402-guard self check"}' | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>process.stdout.write(JSON.parse(d).invoice.x402Url))')
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+      - name: x402-guard on the paid endpoint
+        uses: ./
+        with:
+          url: ${{ steps.invoice.outputs.url }}
+          max-amount: '50000'

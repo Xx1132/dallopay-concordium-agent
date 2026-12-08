@@ -1,0 +1,91 @@
+name: 'x402-guard: Concordium agent identity check'
+description: 'Check an x402 endpoint, or an agent card against its on-chain hash, with Concordium''s Agent Registry (CIS-8004). Read-only, no dependencies, never pays.'
+author: 'DalloPay'
+branding:
+  icon: shield
+  color: blue
+
+inputs:
+  command:
+    description: '"check": guard an x402 endpoint. "card": compare an agent card''s bytes with the metadata hash stored on chain.'
+    required: false
+    default: check
+  url:
+    description: 'check: the x402 endpoint (must answer HTTP 402). card: the card URL to hash (default: the agent_uri stored on chain).'
+    required: false
+  agent-id:
+    description: 'card: the CIS-8004 agent id.'
+    required: false
+  network:
+    description: 'card: testnet or mainnet.'
+    required: false
+    default: testnet
+  method:
+    description: 'check: GET or POST.'
+    required: false
+    default: GET
+  body:
+    description: 'check: JSON body for a POST endpoint.'
+    required: false
+  max-amount:
+    description: 'check: the most a vouched payment option may cost, as an integer in the smallest unit.'
+    required: false
+  fail-on-fail:
+    description: 'Fail the step when the verdict is FAIL. Set to "false" to only report.'
+    required: false
+    default: 'true'
+
+outputs:
+  verdict:
+    description: 'PASS or FAIL'
+    value: ${{ steps.guard.outputs.verdict }}
+  code:
+    description: 'The id of the first failed check, empty on PASS'
+    value: ${{ steps.guard.outputs.code }}
+  report:
+    description: 'Path of the JSON report'
+    value: ${{ steps.guard.outputs.report }}
+
+runs:
+  using: composite
+  steps:
+    - id: guard
+      shell: bash
+      env:
+        GUARD_COMMAND: ${{ inputs.command }}
+        GUARD_URL: ${{ inputs.url }}
+        GUARD_AGENT: ${{ inputs.agent-id }}
+        GUARD_NETWORK: ${{ inputs.network }}
+        GUARD_METHOD: ${{ inputs.method }}
+        GUARD_BODY: ${{ inputs.body }}
+        GUARD_MAX: ${{ inputs.max-amount }}
+        GUARD_FAIL: ${{ inputs.fail-on-fail }}
+      run: |
+        set -u
+        report="${RUNNER_TEMP:-/tmp}/x402-guard-${GITHUB_RUN_ID:-0}-${GITHUB_ACTION:-step}.json"
+        args=()
+        if [ "$GUARD_COMMAND" = "card" ]; then
+          [ -n "$GUARD_AGENT" ] || { echo "::error::x402-guard: agent-id is required for command card"; exit 2; }
+          args+=(card "$GUARD_AGENT" --network "$GUARD_NETWORK")
+          [ -n "$GUARD_URL" ] && args+=(--url "$GUARD_URL")
+        else
+          [ -n "$GUARD_URL" ] || { echo "::error::x402-guard: url is required for command check"; exit 2; }
+          args+=(check "$GUARD_URL" --method "$GUARD_METHOD")
+          [ -n "$GUARD_BODY" ] && args+=(--body "$GUARD_BODY")
+          [ -n "$GUARD_MAX" ] && args+=(--max-amount "$GUARD_MAX")
+        fi
+        set +e
+        node "$GITHUB_ACTION_PATH/packages/guard/cli.mjs" "${args[@]}" --output "$report" | tee "${report%.json}.txt"
+        status=${PIPESTATUS[0]}
+        set -e
+        verdict=FAIL; code=error
+        if [ -s "$report" ]; then
+          verdict=$(node -e 'const r=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));process.stdout.write(r.verdict)' "$report")
+          code=$(node -e 'const r=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));process.stdout.write(r.code||"")' "$report")
+        fi
+        { echo "verdict=$verdict"; echo "code=$code"; echo "report=$report"; } >> "$GITHUB_OUTPUT"
+        if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+          { echo "### x402-guard: $verdict"; echo; echo '```'; cat "${report%.json}.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+        fi
+        if [ "$status" -eq 2 ]; then echo "::error::x402-guard could not run the check (usage or network error)"; exit 2; fi
+        if [ "$verdict" != "PASS" ] && [ "$GUARD_FAIL" != "false" ]; then echo "::error::x402-guard: FAIL ($code)"; exit 1; fi

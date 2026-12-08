@@ -25,6 +25,34 @@ export async function merkleRoot(hashes) {
   return toHex(level[0])
 }
 
+const node = async (left, right) => { const both = new Uint8Array(65); both[0] = 1; both.set(left, 1); both.set(right, 33); return sha256(both) }
+
+/**
+ * Inclusion proof of leaf `index` in the tree merkleRoot() builds over `hashes`: the sibling at each
+ * level, bottom up. The last node of an odd level is paired with itself, as in merkleRoot().
+ */
+export async function merkleProof(hashes, index) {
+  if (!Number.isInteger(index) || index < 0 || index >= hashes.length) throw Error('leaf index out of range')
+  let level = hashes.map(fromHex), i = index
+  const path = []
+  while (level.length > 1) {
+    const sibling = i % 2 ? level[i - 1] : (level[i + 1] ?? level[i])
+    path.push({position: i % 2 ? 'left' : 'right', hash: toHex(sibling)})
+    const next = []
+    for (let k = 0; k < level.length; k += 2) next.push(await node(level[k], level[k + 1] ?? level[k]))
+    level = next
+    i = Math.floor(i / 2)
+  }
+  return path
+}
+
+/** Fold a leaf hash with its proof path; the result must equal the anchored Merkle root. */
+export async function merkleFold(leafHex, path) {
+  let acc = fromHex(leafHex)
+  for (const step of path) acc = step.position === 'left' ? await node(fromHex(step.hash), acc) : await node(acc, fromHex(step.hash))
+  return toHex(acc)
+}
+
 export function createAuditLog(store, {agent} = {}) {
   let queue = Promise.resolve()
   const rows = (from = 0, limit = 1e9) => store.sql.all('SELECT * FROM audit WHERE seq>? ORDER BY seq LIMIT ?', from, limit)

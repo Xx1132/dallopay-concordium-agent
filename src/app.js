@@ -6,7 +6,7 @@ import { TESTNET, DALLOPAY, LIMITS, BASE_SETTLEMENT, txUrl } from './config.js'
 import { HttpError, parseCcd, formatCcd, nowSeconds, toHex, fromHex, sha256Hex, canonicalJson } from './util.js'
 import * as registry from './registry.js'
 import { preflight } from './guard.js'
-import { createAuditLog, GENESIS } from './audit.js'
+import { createAuditLog, GENESIS, merkleProof, merkleFold } from './audit.js'
 import { auditAnchorPayload, decodeAuditAnchor, registerData, verifyRegisteredData } from './anchor.js'
 import { createFacilitator, createPaymentPayload, headers as x402h, paymentRequired, requirementsFor, sameRequirements, pltInfo, listPlts, pltTransferFromNode } from './x402.js'
 import { renderUi } from './ui.js'
@@ -20,8 +20,11 @@ import { createEvm } from './evm.js'
 import { createAa, AA } from './aa.js'
 import { PAYMENT_ERRORS, checkSignedPayment, checkTransferProof, signedPaymentFacts, nonceKey, txKey } from './proof.js'
 import { settlementQuote, dallopayAssets } from './quote.js'
-import { guardSeller } from './interop.js'
+import { guardSeller, sellerUrl } from './interop.js'
 import { INTEROP_RECORD } from './interop-record.js'
+import { PRODUCTION_INTEROP } from './interop-production.js'
+import { checkEndpoint, checkCard, NETWORKS as GUARD_NETWORKS, VERSION as GUARD_VERSION } from '../packages/guard/x402-guard.mjs'
+import { openapi } from './openapi.js'
 
 const json = (body, status = 200, extra = {}) => new Response(JSON.stringify(body, (k, v) => typeof v === 'bigint' ? v.toString() : v, 2), {
   status, headers: {'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*',
@@ -183,6 +186,8 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
         settlementTreasury: keys ? {solanaDevnet: keys.solana.address, baseSepolia: {account: baseSettlement.treasuryAccount, owner: keys.base.address, token: baseSettlement.token}} : null,
         registries: {cis8004: TESTNET.cis8004.text, cis8: TESTNET.cis8.text, mcp: TESTNET.registryMcp, indexer: TESTNET.indexer},
         replayLedger: {proofs: store.proofCount(), demo: publicUrl + '/api/demo/replay'},
+        openapi: publicUrl + '/openapi.json', guard: {version: GUARD_VERSION, check: publicUrl + '/api/guard/check', cli: 'npx github:Xx1132/dallopay-concordium-agent check <url>'},
+        merkleProof: publicUrl + '/api/audit/merkle-proof?id={audit seq | invoice | settlement | tx}',
         audit: head, auditExport: publicUrl + '/api/audit/export', lastAnchor: anchor && {txHash: anchor.tx_hash, auditSeq: Number(anchor.audit_seq), explorer: txUrl(anchor.tx_hash)},
         endpoints: {mcp: publicUrl + '/mcp', agentCard: publicUrl + '/.well-known/agent-card.json', x402: publicUrl + '/x402/invoices/{id}', facilitator: publicUrl + '/facilitator'}
       }
@@ -785,6 +790,48 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
       }
     },
 
+    // ---- Merkle inclusion proof --------------------------------------------------------------------
+    /**
+     * Proof that one audit entry (an invoice's payment receipt, a settlement, a refusal…) is a leaf of
+     * the Merkle tree whose root a RegisterData transaction put on Concordium. The answer carries the
+     * entry itself, the sibling path and the anchor; a third party recomputes the leaf and the root and
+     * reads the anchored bytes from the chain. `id`: an audit sequence number, an invoice id (DP-…: its
+     * payment.settled entry), a settlement id (DS-…), an entry hash or a transaction hash.
+     */
+    async merkleProofFor(id) {
+      const key = String(id ?? '').trim()
+      let row = null
+      if (/^\d{1,9}$/.test(key)) row = store.one('SELECT seq FROM audit WHERE seq=?', Number(key))
+      else if (/^DP-[0-9a-f-]{36}$/.test(key)) row = store.one("SELECT seq FROM audit WHERE json_extract(data, '$.invoice')=? ORDER BY (type='payment.settled') DESC, seq LIMIT 1", key)
+      else if (/^DS-[0-9a-f-]{36}$/.test(key)) row = store.one("SELECT seq FROM audit WHERE json_extract(data, '$.settlement')=? ORDER BY (type='settlement.completed') DESC, seq LIMIT 1", key)
+      else if (/^[0-9a-f]{64}$/i.test(key)) row = store.one("SELECT seq FROM audit WHERE hash=? OR json_extract(data, '$.tx')=? ORDER BY seq LIMIT 1", key.toLowerCase(), key.toLowerCase())
+      else throw new HttpError(400, 'invalid_id', 'Expected an audit sequence number, a DP-… invoice id, a DS-… settlement id, an entry hash or a transaction hash')
+      if (!row) throw new HttpError(404, 'unknown_entry', 'No audit entry for this id')
+      const seq = Number(row.seq)
+      const entry = audit.entries(seq - 1, 1)[0]
+      // The first finalized anchor whose tree includes this entry: its proof never changes afterwards.
+      const a = store.one("SELECT * FROM anchors WHERE status='finalized' AND tx_hash IS NOT NULL AND audit_seq>=? ORDER BY audit_seq, id LIMIT 1", seq)
+      const size = a ? Number(a.audit_seq) : (await audit.head()).seq
+      const hashes = store.sql.all('SELECT hash FROM audit WHERE seq<=? ORDER BY seq', size).map(r => r.hash)
+      const path = await merkleProof(hashes, seq - 1)
+      const root = await merkleFold(entry.hash, path)
+      const att = a ? store.one('SELECT body, created FROM attestations WHERE subject=?', 'anchor-seq:' + size) : null
+      const invoiceId = entry.data?.invoice ?? null, inv = invoiceId ? store.invoice(invoiceId) : null
+      return {
+        type: 'dallopay.merkle-inclusion-proof.v1', id: key, anchored: !!a && root === a.merkle,
+        entry, leaf: entry.hash, leafIndex: seq - 1, treeSize: size, path, root,
+        algorithm: {leaf: 'SHA-256(canonical JSON of {seq, ts, type, data, prev}), keys sorted, no whitespace', node: 'SHA-256(0x01 || left || right)', oddLevel: 'the last node of an odd level is paired with itself',
+          fold: 'start from the leaf; for each path step, hash (step.hash, acc) when position is "left", (acc, step.hash) when "right"'},
+        anchor: a ? {auditSeq: size, merkle: a.merkle, head: a.head, txHash: a.tx_hash, block: a.block, anchoredAt: iso(a.created), explorer: txUrl(a.tx_hash), registerDataHex: a.payload_hex,
+          registerData: 'CBOR map {t:"DPAUDIT", v:1, agent, seq, head, root}: root is this Merkle root, seq is the tree size', chainRead: TESTNET.walletProxy + '/v0/submissionStatus/' + a.tx_hash,
+          attestation: att ? {...JSON.parse(att.body), signedAt: iso(att.created)} : null}
+          : {pending: true, note: 'No on-chain anchor covers this entry yet. The path below is against the current log; an anchor follows every settlement, or POST /api/audit/anchor.'},
+        receipt: inv && inv.status === 'PAID' ? {invoice: inv.id, asset: inv.asset, amount: inv.amount, payTo: inv.payTo, payer: inv.payer, txHash: inv.txHash, explorer: txUrl(inv.txHash), signedReceipt: publicUrl + '/api/receipts/' + inv.id} : null,
+        verify: {browser: publicUrl + '/#audit', cli: 'node scripts/verify-proof.mjs ' + key, steps: ['hash the entry: it must equal leaf', 'fold leaf with path: it must equal root', 'read the anchor transaction from the Concordium wallet-proxy (chainRead)',
+          'decode its registeredData (CBOR): root and seq must equal root and treeSize here']}
+      }
+    },
+
     // ---- Live health -----------------------------------------------------------------------------
     /** Three live checks for the header strip: the agent's badge, the Concordium node, the cross-chain relay path. */
     async liveHealth() {
@@ -845,7 +892,27 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
       const entry = await audit.append('interop.checked', {url: result.url.slice(0, 200), verdict: result.verdict, identity: result.identity, code: result.code, agentId: result.agent?.agentId ?? null, payTo: result.requirements?.payTo ?? null})
       return {...result, audit: entry.seq}
     },
-    interopRuns: () => INTEROP_RECORD
+    interopRuns: () => ({...INTEROP_RECORD, production: PRODUCTION_INTEROP}),
+
+    // ---- x402-guard, the open-source guard, run from this server -------------------------------------
+    // The same file a developer runs as a CLI or imports (packages/guard/x402-guard.mjs): any x402
+    // endpoint, any agent in the official Concordium registries (testnet or mainnet). Read-only.
+    async guardCheck({url, method = 'GET', body, maxAmount} = {}, {ip} = {}) {
+      if (ip && store.hit('guard:' + ip, 3600) > 30) throw new HttpError(429, 'rate_limited', 'Too many guard checks from this address; try again later')
+      const target = sellerUrl(url)
+      if (maxAmount != null && !/^\d{1,40}$/.test(String(maxAmount))) throw new HttpError(400, 'invalid_input', 'maxAmount is an integer in the smallest unit')
+      const result = await checkEndpoint(target.href, {method: method === 'POST' ? 'POST' : 'GET', body: typeof body === 'string' ? body.slice(0, 2000) : body ? JSON.stringify(body).slice(0, 2000) : undefined,
+        maxAmount: maxAmount != null ? String(maxAmount) : undefined, fetch: interopFetch})
+      const entry = await audit.append('guard.checked', {url: result.url.slice(0, 200), verdict: result.verdict, code: result.code, agentId: result.agent?.agentId ?? null, network: result.agent?.network ?? null,
+        cardSha256: result.card.sha256, vouched: result.payable.map(o => o.network).slice(0, 8)})
+      return {...result, audit: entry.seq, cli: 'npx github:Xx1132/dallopay-concordium-agent check ' + JSON.stringify(result.url)}
+    },
+    async guardCard({agent, network = 'testnet'} = {}, {ip} = {}) {
+      if (ip && store.hit('guard:' + ip, 3600) > 30) throw new HttpError(429, 'rate_limited', 'Too many guard checks from this address; try again later')
+      if (!/^\d{1,9}$/.test(String(agent ?? '')) || !GUARD_NETWORKS[network]) throw new HttpError(400, 'invalid_input', 'Expected ?agent=<CIS-8004 agent id>&network=testnet|mainnet')
+      const result = await checkCard({agentId: Number(agent), network}, {fetch: interopFetch})
+      return {...result, cli: `npx github:Xx1132/dallopay-concordium-agent card ${Number(agent)} --network ${network}`}
+    }
   }
 
   async function body(request) {
@@ -874,6 +941,9 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
     if ((m = path.match(/^\/api\/settlements\/((?:DS|DP)-[0-9a-f-]{36})$/))) return json(api.getSettlement(m[1]))
     if (path === '/api/interop/check' && method === 'POST') return json(await api.checkSeller(await body(request), {ip}))
     if (path === '/api/interop/runs') return json(api.interopRuns())
+    if (path === '/api/guard/check' && method === 'POST') return json(await api.guardCheck(await body(request), {ip}))
+    if (path === '/api/guard/card' && method === 'GET') return json(await api.guardCard({agent: url.searchParams.get('agent'), network: url.searchParams.get('network') ?? 'testnet'}, {ip}))
+    if (path === '/openapi.json' && method === 'GET') return json(openapi(publicUrl), 200, {'cache-control': 'public, max-age=300'})
     if (path === '/api/kill-switch' && method === 'GET') return json(await api.killSwitch({gates: url.searchParams.get('gates') !== '0'}))
     if (path === '/api/kill-switch/run' && method === 'POST') return json(await api.runKillSwitch({ip}))
     if (path === '/.well-known/kill-switch-canary-card.json') return new Response(canaryCard(publicUrl), {headers: {'content-type': 'application/json', 'access-control-allow-origin': '*'}})
@@ -914,6 +984,7 @@ export function createApp({store, chain, sponsor, payer, publicUrl, settlementKe
     if (path === '/api/demo/revoked-badge') return json(await api.revokedBadge())
     if (path === '/api/demo/replay' && method === 'POST') return json(await api.replayDemo({ip}))
     if (path === '/api/health' && method === 'GET') return json(await api.liveHealth(), 200, {'cache-control': 'no-store'})
+    if (path === '/api/audit/merkle-proof' && method === 'GET') return json(await api.merkleProofFor(url.searchParams.get('id')))
     if (path === '/api/audit/export' && method === 'GET') {
       const bundle = await api.auditExport()
       return json(bundle, 200, url.searchParams.get('download') === '0' ? {} : {'content-disposition': `attachment; filename="dallopay-audit-evidence-seq${bundle.log.count ? bundle.log.entries.at(-1).seq : 0}.json"`})
