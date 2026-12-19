@@ -98,13 +98,32 @@ await check('card_bytes_equal_on_chain_hash', async () => {
   return {sha256: r.card.sha256, bytes: r.card.bytes}
 })
 // The latest paid invoice's receipt is a leaf under a Merkle root registered on Concordium.
+// GET /api/invoices holds only the 25 newest invoices, and CI opens an unpaid one on every run, so paid
+// invoices are taken from the records that only hold paid ones, newest first: PAID invoices in that list,
+// SETTLED settlements, then the audit log's payment.settled entries (up to 1000 entries).
+async function paidInvoiceIds(read) {
+  const ids = []
+  const add = id => { if (/^DP-[0-9a-f-]{36}$/.test(String(id ?? '')) && !ids.includes(id)) ids.push(id) }
+  for (const i of await read('/api/invoices')) if (i.status === 'PAID') add(i.id)
+  for (const s of await read('/api/settlements')) if (s.status === 'SETTLED') add(s.invoice)
+  const {entries = []} = await read('/api/audit?limit=1000')
+  for (const e of [...entries].sort((a, b) => b.seq - a.seq)) if (e.type === 'payment.settled') add(e.data?.invoice)
+  return ids
+}
 await check('merkle_inclusion_proof', async () => {
-  const paid = (await (await get('/api/invoices')).json()).find(i => i.status === 'PAID')
-  if (!paid) throw Error('no paid invoice among the recent ones')
-  const proof = await (await get('/api/audit/merkle-proof?id=' + paid.id)).json()
+  const ids = await paidInvoiceIds(async path => (await get(path)).json())
+  if (!ids.length) throw Error('no paid invoice in the invoices, settlements or audit log')
+  // The server attaches a receipt only when the invoice is PAID; the newest one with a receipt is proved.
+  let paid = null, proof = null
+  for (const id of ids.slice(0, 10)) {
+    const p = await (await get('/api/audit/merkle-proof?id=' + id)).json()
+    if (p.receipt?.invoice === id) { paid = id; proof = p; break }
+  }
+  if (!proof) throw Error(`none of ${Math.min(ids.length, 10)} paid invoice ids came back with a PAID receipt`)
+  if (proof.entry?.type !== 'payment.settled') throw Error('the proved entry is ' + proof.entry?.type + ', not payment.settled')
   const v = await verifyProof(proof)
   if (!v.ok) throw Error('proof does not verify: ' + v.checks.filter(c => !c.pass).map(c => c.label).join('; ').slice(0, 300))
-  return {invoice: paid.id, entry: proof.entry.seq, treeSize: proof.treeSize, anchor: proof.anchor.txHash}
+  return {invoice: paid, entry: proof.entry.seq, treeSize: proof.treeSize, anchor: proof.anchor.txHash}
 })
 await check('openapi_served', async () => {
   const doc = await (await get('/openapi.json')).json()
